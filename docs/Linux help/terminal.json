@@ -1,0 +1,233 @@
+{
+    "$help": "https://aka.ms/terminal-documentation",
+    "$schema": "https://aka.ms/terminal-profiles-schema",
+    "actions": [],
+    "copyFormatting": "none",
+    "copyOnSelect": false,
+    "defaultProfile": "{574e775e-4f2a-5b96-ac1e-a2962a402336}",
+    "keybindings":
+    [
+        {
+            "id": "Terminal.CopyToClipboard",
+            "keys": "ctrl+c"
+        },
+        {
+            "id": "Terminal.PasteFromClipboard",
+            "keys": "ctrl+v"
+        },
+        {
+            "id": "Terminal.DuplicatePaneAuto",
+            "keys": "alt+shift+d"
+        }
+    ],
+    "newTabMenu":
+    [
+        {
+            "type": "remainingProfiles"
+        }
+    ],
+    "profiles":
+    {
+        "defaults":
+        {
+            "colorScheme": "CGA",
+            "font":
+            {
+                "face": "VictorMono Nerd Font"
+            }
+        },
+        "list":
+        [
+            {
+                "commandline": "fcc-claude",
+                "guid": "{c3d4e5f6-a7b8-9c0d-1e2f-3a4b5c6d7e8f}",
+                "hidden": false,
+                "icon": "C:\\Users\\Iv\u00e1n Bazaga\\AppData\\Local\\wsl\\{fad5fb60-2f2b-45d0-8d46-0149c7128c7f}\\shortcut.ico",
+                "name": "Claude Code",
+                "suppressApplicationTitle": true,
+                "tabColor": "#D9381E",
+                "tabTitle": "Claude Code"
+            },
+            {
+                "commandline": "\"C:\\Program Files\\PowerShell\\7\\pwsh.exe\" -WorkingDirectory \"C:\\Apache24\\htdocs\\UrbanManager\"",
+                "guid": "{08ed64bf-1c66-41bb-8a28-4c7f74f67e22}",
+                "hidden": false,
+                "icon": "ms-appx:///ProfileIcons/pwsh.png",
+                "name": "Urban Manager Windows",
+                "startingDirectory": "%USERPROFILE%",
+                "tabColor": "#5555FF"
+            },
+            {
+                "commandline": "ssh -t -i \"C:\\Users\\Iv\u00e1n Bazaga\\.ssh\\id_ed25519_n8n\" adminsystem@192.168.1.135 \"fish --init-command='cd /var/www/html/urbanmanager'\"",
+                "cursorColor": "#5555FF",
+                "guid": "{90e0fb9e-15df-4564-aa48-688db66c626a}",
+                "hidden": false,
+                "icon": "C:\\Users\\Iv\u00e1n Bazaga\\AppData\\Local\\wsl\\{fad5fb60-2f2b-45d0-8d46-0149c7128c7f}\\shortcut.ico",
+                "name": "Urban Manager / vps",
+                "startingDirectory": null,
+                "suppressApplicationTitle": true,
+                "tabColor": "#5555FF",
+                "tabTitle": "Urban Manager"
+            },
+            {
+                "font":
+                {
+                    "face": "VictorMono Nerd Font",
+                    "size": 12,
+                    "weight": "normal"
+                },
+                "guid": "{db7b960c-d624-5a84-9a9b-49ae19c273b8}",
+                "hidden": false,
+                "name": "Ubuntu-windows",
+                "source": "Microsoft.WSL",
+                "suppressApplicationTitle": true,
+                "tabColor": "#F16118",
+                "tabTitle": "Ubuntu-windows"
+            },
+            {
+                "commandline": "ssh -t -i \"C:\\Users\\Iv\u00e1n Bazaga\\.ssh\\id_ed25519_n8n\" adminsystem@192.168.1.135 fish",
+                "guid": "{d175456c-7c3b-4050-a4aa-8c9142cc7c8d}",
+                "hidden": false,
+                "icon": "C:\\Users\\Iv\u00e1n Bazaga\\AppData\\Local\\wsl\\{fad5fb60-2f2b-45d0-8d46-0149c7128c7f}\\shortcut.ico",
+                "name": "vpshouse con Fish",
+                "startingDirectory": "%USERPROFILE%",
+                "suppressApplicationTitle": true,
+                "tabColor": "#00FF88",
+                "tabTitle": "Vpshouse con Fish"
+            },
+            {
+                "commandline": "ssh -i \"C:\\Users\\Iv\u00e1n Bazaga\\.ssh\\id_ed25519_n8n\" adminsystem@192.168.1.135",
+                "guid": "{f10cdab6-a858-4004-a1b7-e5e37a56184b}",
+                "hidden": false,
+                "icon": "C:\\Users\\Iv\u00e1n Bazaga\\AppData\\Local\\wsl\\{fad5fb60-2f2b-45d0-8d46-0149c7128c7f}\\shortcut.ico",
+                "name": "vpshouse sin Fish",
+                "suppressApplicationTitle": true,
+                "tabColor": "#00FF88",
+                "tabTitle": "vpshouse sin Fish"
+            },
+            {
+                "commandline": "ssh -t -i \"C:\\Users\\Iv\u00e1n Bazaga\\.ssh\\id_ed25519_n8n\" adminsystem@192.168.1.135 zsh",
+                "guid": "{3e0b300b-4d1c-46a8-a4c8-4568c817abd1}",
+                "hidden": false,
+                "icon": "C:\\Users\\Iv\u00e1n Bazaga\\AppData\\Local\\wsl\\{fad5fb60-2f2b-45d0-8d46-0149c7128c7f}\\shortcut.ico",
+                "name": "vpshouse con ZSH",
+                "suppressApplicationTitle": true,
+                "tabColor": "#FF00B2",
+                "tabTitle": "Vpshouse con ZSH"
+            },
+            {
+                "commandline": "ssh -t -i  \"C:\\Users\\Iv\u00e1n Bazaga\\.ssh\\id_ed25519_n8n\" root@37.27.242.135 fish",
+                "guid": "{5f8e0a39-6316-43b5-89d1-729a5de4fb96}",
+                "hidden": false,
+                "icon": "C:\\Users\\Iv\u00e1n Bazaga\\AppData\\Local\\wsl\\{fad5fb60-2f2b-45d0-8d46-0149c7128c7f}\\shortcut.ico",
+                "name": "VpsHetzner con Fish",
+                "suppressApplicationTitle": true,
+                "tabColor": "#1C5CF0",
+                "tabTitle": "VpsHetzner con Fish"
+            },
+            {
+                "commandline": "ssh -i \"C:\\Users\\Iv\u00e1n Bazaga\\.ssh\\id_ed25519_n8n\" root@37.27.242.135",
+                "guid": "{5d42d48f-7d94-4627-8187-4577e9197082}",
+                "hidden": false,
+                "icon": "C:\\Users\\Iv\u00e1n Bazaga\\AppData\\Local\\wsl\\{fad5fb60-2f2b-45d0-8d46-0149c7128c7f}\\shortcut.ico",
+                "name": "VpsHetzner sin Fish",
+                "suppressApplicationTitle": true,
+                "tabColor": "#1C5CF0",
+                "tabTitle": "VpsHetzner sin Fish"
+            },
+            {
+                "guid": "{2ece5bfe-50ed-5f3a-ab87-5cd4baafed2b}",
+                "hidden": false,
+                "name": "Git Bash",
+                "source": "Git"
+            },
+            {
+                "commandline": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+                "guid": "{61c54bbd-c2c6-5271-96e7-009a87ff44bf}",
+                "hidden": false,
+                "name": "PowerShell 5"
+            },
+            {
+                "guid": "{574e775e-4f2a-5b96-ac1e-a2962a402336}",
+                "hidden": false,
+                "name": "PowerShell 7",
+                "source": "Windows.Terminal.PowershellCore"
+            },
+            {
+                "commandline": "%SystemRoot%\\System32\\cmd.exe",
+                "guid": "{0caa0dad-35be-5f56-a8ff-afceeeaa6101}",
+                "hidden": false,
+                "name": "S\u00edmbolo del sistema"
+            },
+            {
+                "guid": "{b453ae62-4e3d-5e58-b989-0a998ec441b8}",
+                "hidden": false,
+                "name": "Azure Cloud Shell",
+                "source": "Windows.Terminal.Azure"
+            },
+            {
+                "guid": "{052df54b-ff10-5151-9995-289c307ec8cd}",
+                "hidden": false,
+                "name": "Developer Command Prompt for VS 2022",
+                "source": "Windows.Terminal.VisualStudio"
+            },
+            {
+                "guid": "{04f4f50b-2045-5410-bbc4-439f671354f0}",
+                "hidden": false,
+                "name": "Developer PowerShell for VS 2022",
+                "source": "Windows.Terminal.VisualStudio"
+            },
+            {
+                "guid": "{92fe3051-2114-56e1-b48e-352d4f6af614}",
+                "hidden": true,
+                "name": "Developer Command Prompt for VS 2019",
+                "source": "Windows.Terminal.VisualStudio"
+            },
+            {
+                "guid": "{571b2ae7-0d26-5b00-9936-d7d30e983625}",
+                "hidden": true,
+                "name": "Developer PowerShell for VS 2019",
+                "source": "Windows.Terminal.VisualStudio"
+            },
+            {
+                "commandline": "ssh -t -i \"C:\\Users\\Iv\u00e1n Bazaga\\.ssh\\id_ed25519_n8n\" adminsystem@192.168.1.135 \"fish --init-command='cd /var/www/proyectos'\"",
+                "cursorColor": "#5555FF",
+                "guid": "{c9a45cba-ce3c-4a77-8ed4-e7ccb121300f}",
+                "hidden": false,
+                "icon": "C:\\Users\\Iv\u00e1n Bazaga\\AppData\\Local\\wsl\\{fad5fb60-2f2b-45d0-8d46-0149c7128c7f}\\shortcut.ico",
+                "name": "www Apache",
+                "startingDirectory": null,
+                "suppressApplicationTitle": true,
+                "tabColor": "#5555FF",
+                "tabTitle": "Urban Manager"
+            },
+            {
+                "commandline": "ssh -t -i \"C:\\Users\\Iv\u00e1n Bazaga\\.ssh\\id_ed25519_n8n\" adminsystem@100.64.254.63 fish",
+                "guid": "{273c2c1e-6f62-47d5-ab60-5cce974b5320}",
+                "hidden": false,
+                "icon": "C:\\Users\\Iv\u00e1n Bazaga\\AppData\\Local\\wsl\\{fad5fb60-2f2b-45d0-8d46-0149c7128c7f}\\shortcut.ico",
+                "name": "vpshouse con Fish (Copiar)",
+                "startingDirectory": "%USERPROFILE%",
+                "suppressApplicationTitle": true,
+                "tabColor": "#00FF88",
+                "tabTitle": "Vpshouse con Fish"
+            },
+            {
+                "commandline": "ssh ivan@192.168.1.130",
+                "cursorColor": "#FF5555",
+                "guid": "{20db008c-d42f-45cd-9095-a52e8f0d2b82}",
+                "hidden": false,
+                "icon": "C:\\Users\\Iv\u00e1n Bazaga\\AppData\\Local\\wsl\\{fad5fb60-2f2b-45d0-8d46-0149c7128c7f}\\shortcut.ico",
+                "name": "Laboratorio Ubuntu",
+                "startingDirectory": "%USERPROFILE%",
+                "suppressApplicationTitle": true,
+                "tabColor": "#00FF88",
+                "tabTitle": "Lab Ubuntu"
+            }
+        ]
+    },
+    "schemes": [],
+    "theme": "dark",
+    "themes": [],
+    "windowingBehavior": "useExisting"
+}

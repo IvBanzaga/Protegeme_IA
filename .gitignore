@@ -1,0 +1,51 @@
+# Secretos y credenciales locales (no elimina archivos ya versionados)
+.secrets/
+**/.secrets/
+.env
+.env.*
+!.env.example
+!.env.template
+*.pem
+*.p12
+*.pfx
+*.key
+**/credentials.json
+
+# Configuración local por usuario o entorno
+*.local.json
+*.local.yaml
+*.local.yml
+*.user
+
+# Entornos y cachés de Python
+**/.venv/
+**/venv/
+**/env/
+**/__pycache__/
+**/.pytest_cache/
+**/.mypy_cache/
+**/.ruff_cache/
+**/*.py[cod]
+
+# Dependencias y cachés de herramientas
+**/node_modules/
+**/.npm/
+**/.cache/
+
+# Cobertura, resultados de pruebas y artefactos generados
+**/.coverage
+**/coverage/
+**/htmlcov/
+**/test-results/
+**/playwright-report/
+**/*.lcov
+**/*.egg-info/
+
+# Temporales y metadatos del sistema operativo
+*.log
+*.tmp
+*.temp
+*.swp
+*~
+.DS_Store
+Thumbs.db
