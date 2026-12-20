@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="820" viewBox="0 0 1400 820">
+    <defs>
+      <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#eff6ff"/><stop offset="1" stop-color="#f5f3ff"/>
+      </linearGradient>
+      <linearGradient id="blue" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#2563eb"/><stop offset="1" stop-color="#4f46e5"/>
+      </linearGradient>
+      <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%">
+        <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#334155" flood-opacity=".12"/>
+      </filter>
+    </defs>
+    <rect width="1400" height="820" rx="34" fill="url(#bg)"/>
+    <text x="70" y="95" font-family="Arial,sans-serif" font-size="46" font-weight="700" fill="#142b57">Del contenido al consejo práctico</text>
+    <text x="72" y="145" font-family="Arial,sans-serif" font-size="25" fill="#52627a">La aplicación debe explicar qué detecta y qué puede hacer la persona.</text>
+    <g font-family="Arial,sans-serif" text-anchor="middle">
+  <g filter="url(#shadow)">
+    <rect x="75" y="245" width="245" height="150" rx="22" fill="#fff" stroke="#93c5fd" stroke-width="3"/>
+    <rect x="405" y="245" width="245" height="150" rx="22" fill="#fff" stroke="#60a5fa" stroke-width="3"/>
+    <rect x="735" y="245" width="245" height="150" rx="22" fill="#fff" stroke="#a78bfa" stroke-width="3"/>
+    <rect x="1065" y="245" width="260" height="150" rx="22" fill="#fff" stroke="#86efac" stroke-width="3"/>
+  </g>
+  <g fill="#1e3a8a" font-size="27" font-weight="700">
+    <text x="197" y="300">1. Recibir</text><text x="527" y="300">2. Preparar</text>
+    <text x="857" y="300">3. Analizar</text><text x="1195" y="300">4. Orientar</text>
+  </g>
+  <g fill="#475569" font-size="20">
+    <text x="197" y="345"><tspan x="197">Texto, URL, correo</tspan><tspan x="197" dy="27">o imagen</tspan></text>
+    <text x="527" y="345"><tspan x="527">Validar y extraer</tspan><tspan x="527" dy="27">contenido útil</tspan></text>
+    <text x="857" y="345"><tspan x="857">Cohere + reglas</tspan><tspan x="857" dy="27">y comprobaciones</tspan></text>
+    <text x="1195" y="345"><tspan x="1195">Riesgo, señales</tspan><tspan x="1195" dy="27">y siguientes pasos</tspan></text>
+  </g>
+  <g stroke="#64748b" stroke-width="5" fill="none"><path d="M325 320 H390 l-14 -14 m14 14 l-14 14"/><path d="M655 320 H720 l-14 -14 m14 14 l-14 14"/><path d="M985 320 H1050 l-14 -14 m14 14 l-14 14"/></g>
+  <rect x="155" y="500" width="1090" height="170" rx="24" fill="#fff" stroke="#cbd5e1" stroke-width="2"/>
+  <text x="700" y="555" font-size="29" font-weight="700" fill="#142b57">La respuesta siempre debe incluir</text>
+  <g font-size="22" fill="#334155">
+    <text x="300" y="615">Qué ocurre</text><text x="520" y="615">Por qué sospechar</text>
+    <text x="790" y="615">Qué hacer ahora</text><text x="1050" y="615">Si ya interactuó</text>
+  </g>
+  <g fill="#2563eb"><circle cx="260" cy="608" r="9"/><circle cx="480" cy="608" r="9"/><circle cx="750" cy="608" r="9"/><circle cx="1010" cy="608" r="9"/></g>
+</g>
+    </svg>
