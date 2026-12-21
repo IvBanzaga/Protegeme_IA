@@ -10,6 +10,7 @@ consulta únicamente lo que necesita y los errores no incluyen secretos.
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
@@ -20,6 +21,7 @@ ENV_FILE_PATH = Path(__file__).resolve().parents[3] / ".env"
 
 _TRUE_VALUES = {"1", "true", "yes", "on", "si", "sí"}
 _FALSE_VALUES = {"0", "false", "no", "off"}
+_HEADER_NAME_PATTERN = re.compile(r"^[A-Za-z0-9-]+$")
 
 
 class ConfigurationError(RuntimeError):
@@ -102,6 +104,18 @@ def _read_base_url(name: str) -> str | None:
     )
 
 
+def _read_header_name(name: str) -> str | None:
+    """Lee un nombre de cabecera HTTP opcional y lo normaliza a minúsculas."""
+    value = _read_str(name)
+    if value is None:
+        return None
+    if not _HEADER_NAME_PATTERN.fullmatch(value):
+        raise ConfigurationError(
+            f"{name} debe ser un nombre de cabecera HTTP válido."
+        )
+    return value.lower()
+
+
 def _read_number(
     name: str,
     default: float,
@@ -136,6 +150,12 @@ class Settings:
     cohere_timeout_seconds: float
     cohere_max_tokens: int
     cohere_temperature: float
+    rate_limit_requests: int = 10
+    rate_limit_window_seconds: int = 60
+    rate_limit_max_clients: int = 10_000
+    rate_limit_client_ip_header: str | None = None
+    max_concurrent_analyses: int = 4
+    max_request_body_bytes: int = 65_536
 
     @property
     def has_litellm_credentials(self) -> bool:
@@ -144,6 +164,10 @@ class Settings:
     @property
     def has_cohere_model(self) -> bool:
         return bool(self.cohere_model)
+
+    @property
+    def is_production(self) -> bool:
+        return self.app_env.strip().lower() == "production"
 
 
 def load_settings(env_file: Path = ENV_FILE_PATH) -> Settings:
@@ -160,6 +184,26 @@ def load_settings(env_file: Path = ENV_FILE_PATH) -> Settings:
         ),
         cohere_max_tokens=int(_read_number("COHERE_MAX_TOKENS", 700, 64, 2048, as_int=True)),
         cohere_temperature=float(_read_number("COHERE_TEMPERATURE", 0.2, 0.0, 1.0)),
+        rate_limit_requests=int(
+            _read_number("RATE_LIMIT_REQUESTS", 10, 1, 1000, as_int=True)
+        ),
+        rate_limit_window_seconds=int(
+            _read_number("RATE_LIMIT_WINDOW_SECONDS", 60, 1, 86_400, as_int=True)
+        ),
+        rate_limit_max_clients=int(
+            _read_number("RATE_LIMIT_MAX_CLIENTS", 10_000, 100, 1_000_000, as_int=True)
+        ),
+        rate_limit_client_ip_header=_read_header_name(
+            "RATE_LIMIT_CLIENT_IP_HEADER"
+        ),
+        max_concurrent_analyses=int(
+            _read_number("MAX_CONCURRENT_ANALYSES", 4, 1, 100, as_int=True)
+        ),
+        max_request_body_bytes=int(
+            _read_number(
+                "MAX_REQUEST_BODY_BYTES", 65_536, 1024, 10_485_760, as_int=True
+            )
+        ),
     )
 
 

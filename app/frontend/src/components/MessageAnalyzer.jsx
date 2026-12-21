@@ -5,6 +5,7 @@ const MAX_MESSAGE_LENGTH = 5000;
 const RISK_LEVELS = new Set(['low', 'caution', 'high', 'critical']);
 
 const ERROR_MESSAGES = {
+  413: 'La petición es demasiado grande. Reduce el tamaño del mensaje e inténtalo de nuevo.',
   422: 'El mensaje no es válido. Comprueba que no esté vacío y que no supere los 5.000 caracteres.',
   429: 'Se han realizado demasiadas solicitudes en poco tiempo. Espera un momento e inténtalo de nuevo.',
   502: 'El servicio de análisis no devolvió una respuesta válida. Inténtalo de nuevo más tarde.',

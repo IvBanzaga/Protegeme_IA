@@ -4,11 +4,18 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
 
+from app.core import config
+from app.core.protection import get_concurrency_gate
 from app.schemas.analysis import AnalysisResult, ContentType
 from app.schemas.message import MessageAnalysisRequest
 from app.services import cohere_service
 
 router = APIRouter(prefix="/api", tags=["análisis"])
+
+MESSAGE_CONCURRENCY_LIMIT = (
+    "El servicio está recibiendo demasiadas solicitudes simultáneas. "
+    "Inténtalo de nuevo en unos minutos."
+)
 
 
 @router.post(
@@ -21,8 +28,15 @@ def analyze_message(payload: MessageAnalysisRequest) -> AnalysisResult:
 
     El texto se valida y normaliza antes de llegar al proveedor. No se registra
     su contenido ni se devuelve texto bruto del modelo: solo el contrato
-    `AnalysisResult` validado.
+    `AnalysisResult` validado. La concurrency hacia el proveedor está acotada
+    por un semáforo en memoria; si no hay cupo, se responde 503 controlado sin
+    invocar el servicio.
     """
+    settings = config.get_settings()
+    gate = get_concurrency_gate(settings.max_concurrent_analyses)
+    if not gate.acquire(blocking=False):
+        raise HTTPException(status_code=503, detail=MESSAGE_CONCURRENCY_LIMIT)
+
     try:
         return cohere_service.request_analysis(ContentType.MESSAGE, payload.text)
     except cohere_service.CohereRateLimitError:
@@ -81,3 +95,5 @@ def analyze_message(payload: MessageAnalysisRequest) -> AnalysisResult:
                 "Inténtalo de nuevo más tarde."
             ),
         ) from None
+    finally:
+        gate.release()

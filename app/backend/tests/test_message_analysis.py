@@ -8,6 +8,9 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
+from app.core import config as backend_config
+from app.core.config import Settings
+from app.core.protection import reset_protection_state
 from app.main import app
 from app.schemas.analysis import AnalysisResult, ContentType
 from app.services import cohere_service
@@ -24,6 +27,27 @@ EXPECTED_KEYS = {
     "if_already_interacted",
     "limitations",
 }
+
+
+def make_test_settings(**overrides):
+    data = {
+        "app_env": "test",
+        "service_enabled": True,
+        "litellm_base_url": None,
+        "litellm_api_key": None,
+        "cohere_model": None,
+        "cohere_timeout_seconds": 5.0,
+        "cohere_max_tokens": 256,
+        "cohere_temperature": 0.2,
+        "rate_limit_requests": 100,
+        "rate_limit_window_seconds": 60,
+        "rate_limit_max_clients": 10_000,
+        "rate_limit_client_ip_header": None,
+        "max_concurrent_analyses": 4,
+        "max_request_body_bytes": 65_536,
+    }
+    data.update(overrides)
+    return Settings(**data)
 
 
 def make_result(**overrides):
@@ -43,6 +67,13 @@ def make_result(**overrides):
 
 class MessageEndpointTests(unittest.TestCase):
     def setUp(self):
+        reset_protection_state()
+        self.addCleanup(reset_protection_state)
+        self.settings_patcher = patch.object(
+            backend_config, "get_settings", return_value=make_test_settings()
+        )
+        self.settings_patcher.start()
+        self.addCleanup(self.settings_patcher.stop)
         self.client = TestClient(app)
         self.patcher = patch.object(cohere_service, "request_analysis")
         self.mock_request = self.patcher.start()

@@ -208,16 +208,21 @@ def _extract_text(payload: dict[str, Any]) -> str:
 
 
 UNTRUSTED_TAG_PATTERN = re.compile(
-    r"</?contenido_no_confiable>", re.IGNORECASE
+    r"<\s*/?\s*contenido[\s_-]*no[\s_-]*confiable\s*/?\s*>",
+    re.IGNORECASE,
 )
 
 
 def _escape_untrusted_tags(text: str) -> str:
-    """Neutraliza etiquetas delimitadoras presentes en el contenido del usuario.
+    """Neutraliza cualquier variante de la etiqueta delimitadora del usuario.
 
-    Evita que el texto pueda cerrar o reabrir el bloque de contenido no
-    confiable y colocar instrucciones fuera de él. No elimina ni altera el
-    resto del mensaje.
+    Neutraliza apertura/cierre, mayúsculas y minúsculas, espacios internos,
+    tabulaciones, saltos de línea y barras opcionales. Se escapan los ángulos
+    para que la etiqueta no pueda interpretarse como cierre o reapertura del
+    bloque. No elimina ni altera el resto del mensaje.
+
+    Esta neutralización es una capa de defensa en profundidad y no sustituye
+    a las instrucciones del sistema ni a la validación estructural de salida.
     """
     return UNTRUSTED_TAG_PATTERN.sub(
         lambda match: match.group(0).replace("<", "&lt;").replace(">", "&gt;"),
