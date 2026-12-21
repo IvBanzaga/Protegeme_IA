@@ -1,0 +1,6 @@
+# Dependencias del backend de ProtegeMe AI.
+# Versiones fijadas tras la verificación local.
+fastapi==0.135.2
+uvicorn==0.41.0
+# Cliente HTTP para la API OpenAI-compatible de LiteLLM (Etapa 2).
+httpx==0.29.0

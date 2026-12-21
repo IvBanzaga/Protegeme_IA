@@ -1,0 +1,21 @@
+# Secretos y entorno local: nunca versionar archivos .env reales
+.env
+.env.*
+!.env.example
+
+# Backend: entorno virtual y cachés de Python
+backend/.venv/
+backend/venv/
+**/__pycache__/
+**/*.py[cod]
+**/.pytest_cache/
+**/.mypy_cache/
+**/.ruff_cache/
+
+# Frontend: dependencias, build y cachés
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Despliegue local de Vercel
+.vercel/
