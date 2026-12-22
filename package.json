@@ -1,0 +1,13 @@
+{
+  "name": "protegeme-ai-workspace",
+  "private": true,
+  "workspaces": [
+    "app/frontend"
+  ],
+  "scripts": {
+    "dev": "npm --prefix app/frontend run dev -- --host 0.0.0.0 --port 3000",
+    "build": "npm --prefix app/frontend run build",
+    "preview": "npm --prefix app/frontend run preview -- --host 0.0.0.0 --port 3000",
+    "test": "npm --prefix app/frontend test"
+  }
+}
