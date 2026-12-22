@@ -23,6 +23,9 @@ _TRUE_VALUES = {"1", "true", "yes", "on", "si", "sí"}
 _FALSE_VALUES = {"0", "false", "no", "off"}
 _HEADER_NAME_PATTERN = re.compile(r"^[A-Za-z0-9-]+$")
 
+DEFAULT_MAX_IMAGE_UPLOAD_BYTES = 2_000_000
+MAX_IMAGE_UPLOAD_BYTES_LIMIT = 4_000_000
+
 
 class ConfigurationError(RuntimeError):
     """Falta un valor obligatorio o su formato no es válido."""
@@ -156,6 +159,7 @@ class Settings:
     rate_limit_client_ip_header: str | None = None
     max_concurrent_analyses: int = 4
     max_request_body_bytes: int = 65_536
+    max_image_upload_bytes: int = DEFAULT_MAX_IMAGE_UPLOAD_BYTES
 
     @property
     def has_litellm_credentials(self) -> bool:
@@ -202,6 +206,15 @@ def load_settings(env_file: Path = ENV_FILE_PATH) -> Settings:
         max_request_body_bytes=int(
             _read_number(
                 "MAX_REQUEST_BODY_BYTES", 65_536, 1024, 10_485_760, as_int=True
+            )
+        ),
+        max_image_upload_bytes=int(
+            _read_number(
+                "MAX_IMAGE_UPLOAD_BYTES",
+                DEFAULT_MAX_IMAGE_UPLOAD_BYTES,
+                1024,
+                MAX_IMAGE_UPLOAD_BYTES_LIMIT,
+                as_int=True,
             )
         ),
     )

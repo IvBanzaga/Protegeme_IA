@@ -10,7 +10,12 @@ import httpx
 from app.core.config import Settings
 from app.schemas.analysis import AnalysisResult, ContentType
 from app.services import cohere_service as cs
-from app.services.prompts import MESSAGE_ANALYSIS_PROMPT
+from app.services.prompts import (
+    EMAIL_ANALYSIS_PROMPT,
+    IMAGE_ANALYSIS_PROMPT,
+    MESSAGE_ANALYSIS_PROMPT,
+    URL_ANALYSIS_PROMPT,
+)
 
 FAKE_KEY = "clave-ficticia-de-prueba"
 FAKE_BASE_URL = "https://litellm.example/ia/v1"
@@ -174,6 +179,32 @@ class CohereServiceOfflineTests(unittest.TestCase):
         self.assertEqual(body["messages"][1]["role"], "user")
         self.assertIn("<contenido_no_confiable>", body["messages"][1]["content"])
         self.assertIn(injection, body["messages"][1]["content"])
+
+    def test_prompt_and_content_type_are_selected_for_each_analyzer(self):
+        self.mode["value"] = "ok"
+        expected = {
+            ContentType.MESSAGE: MESSAGE_ANALYSIS_PROMPT,
+            ContentType.EMAIL: EMAIL_ANALYSIS_PROMPT,
+            ContentType.URL: URL_ANALYSIS_PROMPT,
+            ContentType.IMAGE: IMAGE_ANALYSIS_PROMPT,
+        }
+        for content_type, prompt in expected.items():
+            with self.subTest(content_type=content_type):
+                result = cs.request_analysis(content_type, "texto de prueba", self.settings)
+                # El modelo simulado devuelve content_type=email, pero el
+                # backend impone el tipo real de la petición.
+                self.assertEqual(result.content_type, content_type)
+                body = json.loads(self.requests[-1].content)
+                self.assertEqual(body["model"], MODEL)
+                self.assertEqual(body["messages"][0]["content"], prompt)
+                content = body["messages"][1]["content"]
+                self.assertTrue(
+                    content.startswith(
+                        f"Tipo de contenido: {content_type.value}\n"
+                    )
+                )
+                self.assertIn("<contenido_no_confiable>", content)
+                self.assertTrue(content.endswith("</contenido_no_confiable>"))
 
     def test_user_cannot_break_out_of_untrusted_block_with_delimiter(self):
         self.mode["value"] = "ok"

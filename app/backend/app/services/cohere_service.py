@@ -20,7 +20,19 @@ from pydantic import ValidationError
 
 from app.core.config import Settings, get_settings
 from app.schemas.analysis import AnalysisResult, ContentType
-from app.services.prompts import MESSAGE_ANALYSIS_PROMPT
+from app.services.prompts import (
+    EMAIL_ANALYSIS_PROMPT,
+    IMAGE_ANALYSIS_PROMPT,
+    MESSAGE_ANALYSIS_PROMPT,
+    URL_ANALYSIS_PROMPT,
+)
+
+_SYSTEM_PROMPTS = {
+    ContentType.MESSAGE: MESSAGE_ANALYSIS_PROMPT,
+    ContentType.EMAIL: EMAIL_ANALYSIS_PROMPT,
+    ContentType.URL: URL_ANALYSIS_PROMPT,
+    ContentType.IMAGE: IMAGE_ANALYSIS_PROMPT,
+}
 
 
 class CohereServiceError(RuntimeError):
@@ -249,8 +261,9 @@ def request_analysis(
         )
     base_url = _base_url(resolved)
     safe_text = _escape_untrusted_tags(text)
+    system_prompt = _SYSTEM_PROMPTS.get(content_type, MESSAGE_ANALYSIS_PROMPT)
     messages = [
-        {"role": "system", "content": MESSAGE_ANALYSIS_PROMPT},
+        {"role": "system", "content": system_prompt},
         {
             "role": "user",
             "content": (

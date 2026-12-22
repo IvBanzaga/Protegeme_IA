@@ -100,7 +100,12 @@ function cleanTextList(value) {
 const EMPTY_SIGNAL_EVIDENCE = 'No se ha detallado la evidencia.';
 const EMPTY_SIGNAL_EXPLANATION = 'No se ha detallado la explicación.';
 
-export default function AnalysisResult({ result, onAnalyzeAnother, onBack }) {
+export default function AnalysisResult({
+  result,
+  onAnalyzeAnother,
+  onBack,
+  analyzeAnotherLabel = 'Analizar otro mensaje',
+}) {
   const risk = RISK_META[result.risk_level] || RISK_META.caution;
   const confidence = CONFIDENCE_LABELS[result.confidence] || 'No indicada';
   const summary = cleanDisplayText(
@@ -228,7 +233,7 @@ export default function AnalysisResult({ result, onAnalyzeAnother, onBack }) {
 
       <div className="result-actions">
         <button type="button" className="primary-button" onClick={onAnalyzeAnother}>
-          Analizar otro mensaje
+          {analyzeAnotherLabel}
         </button>
         <button type="button" className="secondary-button" onClick={onBack}>
           Volver a las opciones

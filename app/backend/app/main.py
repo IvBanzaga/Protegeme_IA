@@ -1,7 +1,7 @@
 """Aplicación FastAPI de ProtegeMe AI.
 
-Expone el estado del servicio y el análisis de mensajes. Los demás
-analizadores se incorporarán en etapas posteriores con autorización expresa.
+Expone el estado del servicio y los análisis de mensajes, correos
+electrónicos, enlaces y capturas de pantalla.
 """
 
 from __future__ import annotations
@@ -39,7 +39,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application = FastAPI(
         title="ProtegeMe AI API",
         version=APP_VERSION,
-        description="API del prototipo académico ProtegeMe AI (Etapa 3: mensajes).",
+        description=(
+            "API del prototipo académico ProtegeMe AI: análisis de mensajes, "
+            "correos electrónicos, enlaces y capturas de pantalla."
+        ),
         docs_url="/docs" if docs_enabled else None,
         redoc_url="/redoc" if docs_enabled else None,
         openapi_url="/openapi.json" if docs_enabled else None,

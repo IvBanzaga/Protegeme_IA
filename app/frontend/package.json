@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test tests/analysis-result.test.mjs"
+    "test": "node --test tests/analysis-result.test.mjs tests/analyzers.test.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",

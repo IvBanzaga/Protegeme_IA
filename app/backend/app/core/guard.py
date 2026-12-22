@@ -34,6 +34,8 @@ MESSAGE_RATE_LIMITED = (
 )
 
 _BODY_METHODS = {"POST", "PUT", "PATCH"}
+_IMAGE_ENDPOINT_PATH = "/api/analyze/image"
+_IMAGE_MULTIPART_OVERHEAD_BYTES = 65_536
 
 
 async def _send_json(
@@ -129,8 +131,16 @@ class RequestGuardMiddleware:
         method = str(scope.get("method", "")).upper()
         path = str(scope.get("path", ""))
 
-        # H-04: rechazo temprano por tamaño de cuerpo.
-        limit = settings.max_request_body_bytes
+        # H-04: rechazo temprano por tamaño de cuerpo. La subida de imagen
+        # tiene su propio límite (archivo + sobrecarga multipart) dentro del
+        # máximo de plataforma; el resto de rutas mantiene el límite general.
+        if method == "POST" and path == _IMAGE_ENDPOINT_PATH:
+            limit = (
+                settings.max_image_upload_bytes
+                + _IMAGE_MULTIPART_OVERHEAD_BYTES
+            )
+        else:
+            limit = settings.max_request_body_bytes
         declared = self._declared_length(scope)
         if declared is not None and declared > limit:
             await _send_json(send, 413, MESSAGE_PAYLOAD_TOO_LARGE)

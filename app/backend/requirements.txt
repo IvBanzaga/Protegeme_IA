@@ -4,19 +4,44 @@ fastapi==0.135.2
 uvicorn==0.41.0
 # Cliente HTTP para la API OpenAI-compatible de LiteLLM (Etapa 2).
 httpx==0.29.0
+# Parseo de multipart/form-data para la subida de capturas (análisis de imagen).
+python-multipart==0.0.37
+
+# OCR local en memoria, sin servicios externos ni binario Tesseract del sistema.
+# RapidOCR incluye los modelos ONNX; ONNXRuntime ejecuta la inferencia en CPU.
+rapidocr==3.10.1
+onnxruntime==1.32.0
 
 # Dependencias transitivas fijadas para reproducibilidad (H-07).
-# Cierre de dependencias de fastapi, uvicorn y httpx en Python 3.13.
+# Cierre de dependencias de fastapi, uvicorn, httpx, rapidocr y onnxruntime
+# en Python 3.13.
 annotated-doc==0.0.7
 annotated-types==0.8.0
 anyio==4.16.0
 certifi==2026.11.20
+charset-normalizer==3.5.3
 click==8.5.1
+colorama==0.4.6
+colorlog==6.12.0
+flatbuffers==26.12.11
 h11==0.16.0
 httpcore==1.0.9
 idna==3.22
+numpy==2.5.5
+omegaconf==2.4.0
+opencv-python-headless==5.1.0.95
+packaging==26.4
+pillow==13.0.0
+protobuf==7.37.1
 pydantic==2.14.4
 pydantic_core==2.50.5
+pyclipper==1.4.0
+PyYAML==6.0.5
+requests==2.34.2
+shapely==2.2.0
+six==1.17.0
 starlette==1.11.2
+tqdm==4.70.2
 typing_extensions==4.16.0
 typing-inspection==0.4.5
+urllib3==2.8.1

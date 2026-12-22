@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import AnalyzeOption from './components/AnalyzeOption.jsx';
 import MessageAnalyzer from './components/MessageAnalyzer.jsx';
+import EmailAnalyzer from './components/EmailAnalyzer.jsx';
+import UrlAnalyzer from './components/UrlAnalyzer.jsx';
+import ImageAnalyzer from './components/ImageAnalyzer.jsx';
 
 const OPTIONS = [
   {
@@ -33,8 +36,16 @@ const OPTIONS = [
   },
 ];
 
+const TOOL_COMPONENTS = {
+  message: MessageAnalyzer,
+  email: EmailAnalyzer,
+  url: UrlAnalyzer,
+  image: ImageAnalyzer,
+};
+
 export default function App() {
   const [activeTool, setActiveTool] = useState(null);
+  const ActiveTool = activeTool ? TOOL_COMPONENTS[activeTool] : null;
 
   return (
     <div className="page">
@@ -48,8 +59,8 @@ export default function App() {
       </header>
 
       <main>
-        {activeTool === 'message' ? (
-          <MessageAnalyzer onBack={() => setActiveTool(null)} />
+        {ActiveTool ? (
+          <ActiveTool onBack={() => setActiveTool(null)} />
         ) : (
           <section className="options-section" aria-labelledby="options-title">
             <h2 id="options-title">¿Qué quieres analizar?</h2>
@@ -60,15 +71,15 @@ export default function App() {
                     icon={option.icon}
                     title={option.title}
                     description={option.description}
-                    available={option.id === 'message'}
+                    available
                     onSelect={() => setActiveTool(option.id)}
                   />
                 </li>
               ))}
             </ul>
             <p className="stage-note">
-              El análisis de mensajes ya está disponible. Las demás opciones se
-              activarán en las siguientes etapas del proyecto.
+              Todas las herramientas están disponibles. El resultado es orientativo y
+              no confirma por sí solo que algo sea fraudulento ni seguro.
             </p>
           </section>
         )}

@@ -283,6 +283,79 @@ ul {
   font-weight: 700;
 }
 
+.optional-label {
+  margin-left: 0.4rem;
+  color: var(--color-muted);
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+.field-group {
+  margin-bottom: 1rem;
+}
+
+.field-help {
+  margin-top: 0.35rem;
+  color: var(--color-muted);
+  font-size: 0.84rem;
+}
+
+.text-input {
+  display: block;
+  width: 100%;
+  min-height: 2.8rem;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid #9fb9d2;
+  border-radius: 12px;
+  background: #fbfdff;
+  color: var(--color-ink);
+  font: inherit;
+}
+
+.text-input::placeholder {
+  color: #6a8097;
+}
+
+.text-input:focus {
+  border-color: var(--color-primary);
+  outline: 3px solid rgba(18, 65, 143, 0.18);
+  outline-offset: 1px;
+}
+
+.text-input:disabled {
+  background: #f0f4f8;
+  cursor: wait;
+}
+
+.file-input {
+  display: block;
+  width: 100%;
+  padding: 0.75rem;
+  border: 1px dashed #9fb9d2;
+  border-radius: 12px;
+  background: #fbfdff;
+  color: var(--color-ink);
+  font: inherit;
+}
+
+.file-input:focus {
+  border-color: var(--color-primary);
+  outline: 3px solid rgba(18, 65, 143, 0.18);
+  outline-offset: 1px;
+}
+
+.file-input:disabled {
+  background: #f0f4f8;
+  cursor: wait;
+}
+
+.selected-file {
+  margin-top: 0.5rem;
+  color: var(--color-primary-strong);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
 .message-textarea {
   display: block;
   width: 100%;
@@ -295,6 +368,10 @@ ul {
   font: inherit;
   line-height: 1.55;
   resize: vertical;
+}
+
+.message-textarea--short {
+  min-height: 5.5rem;
 }
 
 .message-textarea::placeholder {
