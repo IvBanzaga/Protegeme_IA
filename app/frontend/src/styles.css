@@ -241,14 +241,18 @@ textarea {
 .header-actions {
   display: flex;
   align-items: center;
+  gap: 0.5rem;
   flex-shrink: 0;
 }
 
 .help-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
   min-height: 2.25rem;
-  padding: 0.4rem 0.85rem;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+  padding: 0.35rem 0.85rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
   background: var(--color-surface);
   color: var(--color-ink-secondary);
   font-size: 0.86rem;
@@ -259,6 +263,17 @@ textarea {
     border-color 150ms var(--ease-out),
     background-color 150ms var(--ease-out),
     color 150ms var(--ease-out);
+}
+
+.help-trigger-icon {
+  width: 1.05rem;
+  height: 1.05rem;
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .help-trigger:hover {
@@ -276,19 +291,25 @@ textarea {
   display: none;
   align-items: center;
   justify-content: center;
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 2.4rem;
+  height: 2.4rem;
   padding: 0;
-  border: 1px solid var(--color-border);
+  border: 0;
   border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  color: var(--color-navy);
+  background: transparent;
+  color: var(--color-ink-secondary);
   cursor: pointer;
+  transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out);
+}
+
+.mobile-menu-toggle:hover {
+  background: var(--color-surface-muted);
+  color: var(--color-navy);
 }
 
 .mobile-menu-toggle svg {
-  width: 1.25rem;
-  height: 1.25rem;
+  width: 1.4rem;
+  height: 1.4rem;
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
@@ -556,10 +577,33 @@ textarea {
 }
 
 .launcher-privacy {
-  text-align: center;
-  color: var(--color-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  padding: 0.72rem 1rem;
+  border: 1px solid #dbe7f7;
+  border-radius: 0.9rem;
+  background: #f0f6ff;
+  color: var(--color-ink-secondary);
   font-size: 0.83rem;
-  line-height: 1.5;
+  line-height: 1.45;
+  text-align: left;
+}
+
+.launcher-privacy-icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex-shrink: 0;
+  fill: none;
+  stroke: #3b6ea5;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.mobile-bottom-nav {
+  display: none;
 }
 
 /* ==========================================================================
@@ -1829,8 +1873,7 @@ textarea {
    ========================================================================== */
 
 @media (max-width: 760px) {
-  .primary-nav,
-  .help-trigger {
+  .primary-nav {
     display: none;
   }
 
@@ -1842,6 +1885,83 @@ textarea {
     display: flex;
   }
 
+  .launcher-stage {
+    padding-bottom: calc(5.25rem + env(safe-area-inset-bottom));
+  }
+
+  .mobile-bottom-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    padding: 0.45rem 0.25rem calc(0.45rem + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--color-border);
+    background: rgba(255, 255, 255, 0.98);
+    backdrop-filter: blur(10px);
+    box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.05);
+  }
+
+  .mobile-bottom-nav-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.2rem;
+    min-height: 3.1rem;
+    padding: 0.2rem 0.15rem;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: #64748b;
+    cursor: pointer;
+    transition: color 140ms var(--ease-out), background-color 140ms var(--ease-out);
+  }
+
+  .mobile-bottom-nav-item:hover {
+    color: var(--color-navy);
+  }
+
+  .mobile-bottom-nav-item:focus-visible {
+    outline: 2px solid var(--color-tech);
+    outline-offset: -2px;
+  }
+
+  .mobile-bottom-nav-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.45rem;
+    height: 1.45rem;
+  }
+
+  .mobile-bottom-nav-icon svg {
+    width: 1.38rem;
+    height: 1.38rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.85;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .mobile-bottom-nav-label {
+    font-size: 0.72rem;
+    font-weight: 500;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+
+  .mobile-bottom-nav-item--active {
+    color: #1d4ed8;
+  }
+
+  .mobile-bottom-nav-item--active .mobile-bottom-nav-label {
+    font-weight: 600;
+  }
+
   .risk-guide-list {
     grid-template-columns: 1fr;
   }
@@ -1849,7 +1969,7 @@ textarea {
 
 @media (max-width: 680px) {
   .launcher-stage {
-    padding: 1rem 0.9rem 1.75rem;
+    padding: 1rem 0.9rem calc(5.25rem + env(safe-area-inset-bottom));
   }
 
   .launcher-panel {

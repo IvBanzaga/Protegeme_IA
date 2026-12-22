@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import AnalyzeOption from './components/AnalyzeOption.jsx';
 import Header from './components/Header.jsx';
+import MobileBottomNav from './components/MobileBottomNav.jsx';
 import HelpModal from './components/HelpModal.jsx';
 import ToolModal from './components/ToolModal.jsx';
 import MessageAnalyzer from './components/MessageAnalyzer.jsx';
@@ -91,12 +92,25 @@ export default function App() {
             ))}
           </ul>
 
-          <p className="launcher-privacy" role="note">
-            Todas las herramientas están disponibles · No guardamos tu contenido ·
-            Análisis orientativo sin abrir enlaces.
-          </p>
+          <div className="launcher-privacy" role="note">
+            <svg
+              className="launcher-privacy-icon"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M12 3.2 5.2 6v5.4c0 4.6 2.9 8.5 6.8 9.8 3.9-1.3 6.8-5.2 6.8-9.8V6L12 3.2Z" />
+              <path d="m9.2 12.1 1.9 1.9 3.8-4" />
+            </svg>
+            <p>
+              Todas las herramientas están disponibles · No guardamos tu contenido ·
+              Análisis orientativo sin abrir enlaces
+            </p>
+          </div>
         </section>
       </main>
+
+      <MobileBottomNav activeTool={activeTool} onNavigate={setActiveTool} />
 
       <ToolModal
         isOpen={Boolean(ActiveTool)}
