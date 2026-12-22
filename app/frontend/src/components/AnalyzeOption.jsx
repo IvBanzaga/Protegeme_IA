@@ -1,12 +1,17 @@
+import { useState } from 'react';
 import { ToolIcon } from './BrandLogo.jsx';
 
 export default function AnalyzeOption({
   icon,
   title,
-  description,
+  shortLabel,
+  imageSrc,
   available = false,
   onSelect,
 }) {
+  const [imageError, setImageError] = useState(false);
+  const showImage = Boolean(imageSrc) && !imageError;
+
   return (
     <button
       type="button"
@@ -17,24 +22,33 @@ export default function AnalyzeOption({
       disabled={!available}
       onClick={available ? onSelect : undefined}
     >
-      <span className={`option-icon option-icon--${icon}`} aria-hidden="true">
-        <ToolIcon name={icon} />
+      <span className="option-visual" aria-hidden="true">
+        {showImage ? (
+          <img
+            src={imageSrc}
+            alt=""
+            className="option-illustration"
+            referrerPolicy="no-referrer"
+            onError={() => setImageError(true)}
+          />
+        ) : (
+          <span className={`option-icon option-icon--${icon}`}>
+            <ToolIcon name={icon} />
+          </span>
+        )}
       </span>
 
-      <span className="option-text">
-        <span className="option-title">{title}</span>
-        <span className="option-description">{description}</span>
-      </span>
-
-      <span className="option-cta" aria-hidden="true">
-        <span
-          className={`option-tag${available ? ' option-tag--available' : ''}`}
-        >
-          {available ? 'Abrir' : 'Próximamente'}
+      {shortLabel && (
+        <span className="option-short-label" aria-hidden="true">
+          {shortLabel}
         </span>
-        <svg viewBox="0 0 20 20" focusable="false">
-          <path d="M7.5 5 12.5 10l-5 5" />
-        </svg>
+      )}
+
+      <span className="sr-only">{title}</span>
+      <span
+        className={`sr-only option-tag${available ? ' option-tag--available' : ''}`}
+      >
+        {available ? 'Disponible' : 'Próximamente'}
       </span>
     </button>
   );

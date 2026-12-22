@@ -7,35 +7,39 @@ import MessageAnalyzer from './components/MessageAnalyzer.jsx';
 import EmailAnalyzer from './components/EmailAnalyzer.jsx';
 import UrlAnalyzer from './components/UrlAnalyzer.jsx';
 import ImageAnalyzer from './components/ImageAnalyzer.jsx';
+import messageIllustration from './assets/images/tool_card_message_1797939865777.jpg';
+import emailIllustration from './assets/images/tool_card_email_1797939867753.jpg';
+import linkIllustration from './assets/images/tool_card_link_1797939866990.jpg';
+import screenshotIllustration from './assets/images/tool_card_screenshot_1797939869613.jpg';
 
 const OPTIONS = [
   {
     id: 'message',
     icon: 'message',
+    shortLabel: 'Mensaje',
     title: 'Analizar un mensaje',
-    titleId: 'message-title',
-    description: 'SMS, WhatsApp o textos sospechosos.',
+    imageSrc: messageIllustration,
   },
   {
     id: 'email',
     icon: 'mail',
+    shortLabel: 'Correo',
     title: 'Analizar un correo electrónico',
-    titleId: 'email-title',
-    description: 'Remitente, asunto, cuerpo y enlaces.',
+    imageSrc: emailIllustration,
   },
   {
     id: 'url',
     icon: 'link',
+    shortLabel: 'Enlace',
     title: 'Comprobar un enlace',
-    titleId: 'url-title',
-    description: 'Revisa una dirección web sin abrirla.',
+    imageSrc: linkIllustration,
   },
   {
     id: 'image',
     icon: 'image',
+    shortLabel: 'Captura',
     title: 'Analizar una captura de pantalla',
-    titleId: 'image-title',
-    description: 'Extrae el texto por OCR y revísalo.',
+    imageSrc: screenshotIllustration,
   },
 ];
 
@@ -77,8 +81,9 @@ export default function App() {
               <li key={option.id}>
                 <AnalyzeOption
                   icon={option.icon}
+                  shortLabel={option.shortLabel}
                   title={option.title}
-                  description={option.description}
+                  imageSrc={option.imageSrc}
                   available
                   onSelect={() => setActiveTool(option.id)}
                 />

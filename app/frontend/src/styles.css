@@ -49,12 +49,11 @@
   --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   /* Geometry & Elevation */
-  --radius-xl: 20px;
-  --radius-lg: 16px;
+  --radius-xl: 22px;
+  --radius-lg: 18px;
   --radius-md: 12px;
   --radius-sm: 8px;
-  --shadow-tile: 0 1px 2px rgba(13, 34, 56, 0.05), 0 4px 12px rgba(13, 34, 56, 0.04);
-  --shadow-tile-hover: 0 8px 24px rgba(11, 49, 84, 0.09), 0 2px 6px rgba(11, 49, 84, 0.05);
+  --shadow-tile: 0 2px 6px rgba(13, 34, 56, 0.05), 0 8px 20px rgba(13, 34, 56, 0.04);
   --shadow-modal: 0 24px 60px rgba(7, 34, 60, 0.24), 0 4px 16px rgba(7, 34, 60, 0.1);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 
@@ -113,6 +112,18 @@ textarea {
   display: none !important;
 }
 
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .app-shell {
   min-height: 100dvh;
   display: flex;
@@ -127,14 +138,14 @@ textarea {
   position: sticky;
   top: 0;
   z-index: 20;
-  background: rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--color-border);
 }
 
 .site-header-inner {
-  width: min(100% - 2rem, 980px);
-  height: 3.6rem;
+  width: min(100% - 2rem, 960px);
+  height: 3.5rem;
   margin: 0 auto;
   display: flex;
   align-items: center;
@@ -262,21 +273,22 @@ textarea {
 }
 
 /* ==========================================================================
-   Panel principal de herramientas (Launcher centrado)
+   Panel principal de herramientas (espacio compacto bajo cabecera)
    ========================================================================== */
 
 .launcher-stage {
   flex: 1 0 auto;
-  display: grid;
-  place-items: center;
-  padding: 2rem 1rem 2.5rem;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 1.5rem 1rem 2rem;
 }
 
 .launcher-panel {
-  width: min(100%, 820px);
+  width: min(100%, 760px);
   display: flex;
   flex-direction: column;
-  gap: 1.75rem;
+  gap: 1.25rem;
 }
 
 .launcher-heading {
@@ -285,7 +297,7 @@ textarea {
 
 .launcher-heading h1 {
   font-family: var(--font-display);
-  font-size: clamp(1.65rem, 3.2vw, 2.2rem);
+  font-size: clamp(1.55rem, 2.8vw, 2.05rem);
   font-weight: 800;
   letter-spacing: -0.025em;
   line-height: 1.18;
@@ -296,152 +308,166 @@ textarea {
 .options-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
+  gap: 1.1rem;
 }
 
+/* Tarjetas visuales totalmente pulsables con iluminación llamativa en hover */
 .option-card {
+  position: relative;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 1rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
   width: 100%;
-  min-height: 10.5rem;
-  padding: 1.45rem 1.5rem;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
+  min-height: 13.75rem;
+  padding: 1.5rem 1.25rem 1.35rem;
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-xl);
   background: var(--color-surface);
-  color: inherit;
-  text-align: left;
+  color: var(--color-navy-strong);
+  text-align: center;
   box-shadow: var(--shadow-tile);
-  cursor: default;
-  transition:
-    transform 160ms var(--ease-out),
-    border-color 160ms var(--ease-out),
-    box-shadow 160ms var(--ease-out);
-}
-
-.option-card--available {
   cursor: pointer;
+  overflow: hidden;
+  transition:
+    transform 180ms var(--ease-out),
+    background 180ms var(--ease-out),
+    border-color 180ms var(--ease-out),
+    box-shadow 180ms var(--ease-out),
+    color 180ms var(--ease-out);
 }
 
-.option-card--available:hover {
-  transform: translateY(-2px);
-  border-color: var(--color-tech);
-  box-shadow: var(--shadow-tile-hover);
-}
-
-.option-card--available:active {
-  transform: translateY(0);
+.option-card:active:not(:disabled) {
+  transform: translateY(0) scale(0.985);
 }
 
 .option-card:focus-visible {
   outline: 3px solid var(--color-tech);
-  outline-offset: 2px;
+  outline-offset: 3px;
+}
+
+.option-visual {
+  display: grid;
+  place-items: center;
+  width: 8.5rem;
+  height: 8.5rem;
+  transition: transform 200ms var(--ease-out), filter 200ms var(--ease-out);
+}
+
+.option-illustration {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+  user-select: none;
+  pointer-events: none;
 }
 
 .option-icon {
   display: grid;
   place-items: center;
-  width: 2.85rem;
-  height: 2.85rem;
-  border-radius: var(--radius-md);
+  width: 4.5rem;
+  height: 4.5rem;
+  border-radius: var(--radius-lg);
   background: var(--color-navy-soft);
   color: var(--color-navy);
-  flex-shrink: 0;
-}
-
-.option-icon--message {
-  background: #e0f2fe;
-  color: #0369a1;
-}
-
-.option-icon--mail {
-  background: #e6eff8;
-  color: #0b3154;
-}
-
-.option-icon--link {
-  background: #e2f5f3;
-  color: #0f766e;
-}
-
-.option-icon--image {
-  background: #e8eefc;
-  color: #1d4ed8;
 }
 
 .option-icon svg {
-  width: 1.45rem;
-  height: 1.45rem;
+  width: 2.25rem;
+  height: 2.25rem;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.85;
+  stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
-.option-text {
-  display: flex;
-  flex-direction: column;
-  gap: 0.28rem;
-  min-width: 0;
-}
-
-.option-title {
+.option-short-label {
   font-family: var(--font-display);
-  font-size: 1.08rem;
+  font-size: 1.05rem;
   font-weight: 700;
   letter-spacing: -0.01em;
   color: var(--color-navy-strong);
+  transition: color 160ms var(--ease-out), transform 180ms var(--ease-out);
 }
 
-.option-description {
-  color: var(--color-muted);
-  font-size: 0.92rem;
-  line-height: 1.45;
+/* Estados hover / focus con cambio de color e iluminación por herramienta */
+.option-card--message:hover,
+.option-card--message:focus-visible {
+  transform: translateY(-4px);
+  border-color: #0ea5e9;
+  background: linear-gradient(145deg, #e0f5ff 0%, #bae6fd 100%);
+  box-shadow:
+    0 14px 32px rgba(14, 165, 233, 0.28),
+    0 0 0 1px rgba(14, 165, 233, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.75);
 }
 
-.option-cta {
-  margin-top: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  color: var(--color-tech-strong);
-  font-size: 0.86rem;
-  font-weight: 700;
+.option-card--message:hover .option-short-label,
+.option-card--message:focus-visible .option-short-label {
+  color: #075985;
 }
 
-.option-cta svg {
-  width: 1rem;
-  height: 1rem;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.1;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  transition: transform 150ms var(--ease-out);
+.option-card--mail:hover,
+.option-card--mail:focus-visible {
+  transform: translateY(-4px);
+  border-color: #2563eb;
+  background: linear-gradient(145deg, #e5efff 0%, #bfdbfe 100%);
+  box-shadow:
+    0 14px 32px rgba(37, 99, 235, 0.26),
+    0 0 0 1px rgba(37, 99, 235, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.75);
 }
 
-.option-card--available:hover .option-cta {
-  color: var(--color-navy);
+.option-card--mail:hover .option-short-label,
+.option-card--mail:focus-visible .option-short-label {
+  color: #1e3a8a;
 }
 
-.option-card--available:hover .option-cta svg {
-  transform: translateX(3px);
+.option-card--link:hover,
+.option-card--link:focus-visible {
+  transform: translateY(-4px);
+  border-color: #10b981;
+  background: linear-gradient(145deg, #dcfce7 0%, #a7f3d0 100%);
+  box-shadow:
+    0 14px 32px rgba(16, 185, 129, 0.26),
+    0 0 0 1px rgba(16, 185, 129, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.75);
 }
 
-.option-tag {
-  color: inherit;
+.option-card--link:hover .option-short-label,
+.option-card--link:focus-visible .option-short-label {
+  color: #065f46;
 }
 
-.option-tag--available {
-  color: inherit;
+.option-card--image:hover,
+.option-card--image:focus-visible {
+  transform: translateY(-4px);
+  border-color: #6366f1;
+  background: linear-gradient(145deg, #ede9fe 0%, #c7d2fe 100%);
+  box-shadow:
+    0 14px 32px rgba(99, 102, 241, 0.26),
+    0 0 0 1px rgba(99, 102, 241, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+
+.option-card--image:hover .option-short-label,
+.option-card--image:focus-visible .option-short-label {
+  color: #3730a3;
+}
+
+.option-card--available:hover .option-visual,
+.option-card--available:focus-visible .option-visual {
+  transform: scale(1.07);
+  filter: saturate(1.12);
 }
 
 .launcher-privacy {
   text-align: center;
   color: var(--color-muted);
-  font-size: 0.84rem;
+  font-size: 0.83rem;
   line-height: 1.5;
 }
 
@@ -454,7 +480,7 @@ textarea {
   inset: 0;
   z-index: 40;
   padding: 1.5rem;
-  background: rgba(7, 34, 60, 0.44);
+  background: rgba(7, 34, 60, 0.46);
   backdrop-filter: blur(4px);
   display: grid;
   place-items: center;
@@ -472,6 +498,10 @@ textarea {
   box-shadow: var(--shadow-modal);
   overflow: hidden;
   animation: modal-rise 180ms var(--ease-out);
+}
+
+.tool-modal-dialog:focus {
+  outline: none;
 }
 
 @keyframes fade-in {
@@ -502,7 +532,7 @@ textarea {
 }
 
 .tool-sheet-header {
-  padding: 1.15rem 1.35rem;
+  padding: 1.1rem 1.35rem;
   border-bottom: 1px solid var(--color-border);
   background: var(--color-surface);
   display: flex;
@@ -523,8 +553,8 @@ textarea {
   display: none;
   align-items: center;
   justify-content: center;
-  width: 2.6rem;
-  height: 2.6rem;
+  width: 2.65rem;
+  height: 2.65rem;
   padding: 0;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
@@ -639,11 +669,12 @@ textarea {
 }
 
 .tool-sheet-body {
-  padding: 1.35rem;
+  padding: 1.3rem 1.35rem;
   overflow-y: auto;
+  overflow-x: hidden;
   display: flex;
   flex-direction: column;
-  gap: 1.1rem;
+  gap: 1.05rem;
   flex: 1 1 auto;
 }
 
@@ -662,7 +693,7 @@ textarea {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  padding: 0.3rem 0.5rem 0.3rem 0.2rem;
+  padding: 0.3rem 0.55rem 0.3rem 0.25rem;
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -1718,42 +1749,35 @@ textarea {
 
 @media (max-width: 680px) {
   .launcher-stage {
-    align-content: start;
-    padding: 1.5rem 1rem 2rem;
+    padding: 1rem 0.9rem 1.75rem;
   }
 
-  .launcher-heading {
-    text-align: left;
+  .launcher-panel {
+    gap: 1rem;
   }
 
   .options-grid {
     grid-template-columns: 1fr;
-    gap: 0.8rem;
+    gap: 0.85rem;
   }
 
   .option-card {
     flex-direction: row;
-    align-items: center;
-    min-height: 5.25rem;
-    padding: 1rem 1.05rem;
-    gap: 0.9rem;
+    justify-content: flex-start;
+    min-height: 6.25rem;
+    padding: 0.85rem 1.15rem;
+    gap: 1rem;
+    text-align: left;
   }
 
-  .option-text {
-    flex: 1 1 auto;
-  }
-
-  .option-cta {
-    margin-top: 0;
+  .option-visual {
+    width: 4.75rem;
+    height: 4.75rem;
     flex-shrink: 0;
   }
 
-  .option-tag {
-    display: none;
-  }
-
-  .launcher-privacy {
-    text-align: left;
+  .option-short-label {
+    font-size: 1.08rem;
   }
 
   /* Modal se transforma en panel móvil a pantalla completa */
