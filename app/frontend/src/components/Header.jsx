@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { ShieldMark } from './BrandLogo.jsx';
 
 const NAV_ITEMS = [
@@ -8,13 +9,51 @@ const NAV_ITEMS = [
 ];
 
 export default function Header({ activeTool, onNavigate, onOpenHelp }) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const headerRef = useRef(null);
+
+  useEffect(() => {
+    if (!menuOpen || typeof window === 'undefined') {
+      return undefined;
+    }
+
+    function handleKeyDown(event) {
+      if (event.key === 'Escape') {
+        setMenuOpen(false);
+      }
+    }
+
+    function handlePointerDown(event) {
+      if (headerRef.current && !headerRef.current.contains(event.target)) {
+        setMenuOpen(false);
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('pointerdown', handlePointerDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('pointerdown', handlePointerDown);
+    };
+  }, [menuOpen]);
+
+  function handleNavigate(toolId) {
+    setMenuOpen(false);
+    onNavigate(toolId);
+  }
+
+  function handleHelp() {
+    setMenuOpen(false);
+    onOpenHelp();
+  }
+
   return (
-    <header className="site-header">
+    <header className="site-header" ref={headerRef}>
       <div className="site-header-inner">
         <button
           type="button"
           className="brand-link"
-          onClick={() => onNavigate(null)}
+          onClick={() => handleNavigate(null)}
           aria-label="ProtegeMe AI, ir al panel principal"
         >
           <ShieldMark />
@@ -30,7 +69,7 @@ export default function Header({ activeTool, onNavigate, onOpenHelp }) {
                 type="button"
                 className={`nav-link${isActive ? ' nav-link--active' : ''}`}
                 aria-current={isActive ? 'page' : undefined}
-                onClick={() => onNavigate(item.id)}
+                onClick={() => handleNavigate(item.id)}
               >
                 {item.label}
               </button>
@@ -42,12 +81,65 @@ export default function Header({ activeTool, onNavigate, onOpenHelp }) {
           <button
             type="button"
             className="help-trigger"
-            onClick={onOpenHelp}
+            onClick={handleHelp}
           >
             Ayuda
           </button>
+
+          <button
+            type="button"
+            className="mobile-menu-toggle"
+            aria-expanded={menuOpen}
+            aria-controls="mobile-compact-menu"
+            aria-label={menuOpen ? 'Cerrar menú' : 'Abrir menú'}
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            {menuOpen ? (
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M6 6l12 12M18 6 6 18" />
+              </svg>
+            ) : (
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M4 7h16M4 12h16M4 17h16" />
+              </svg>
+            )}
+          </button>
         </div>
       </div>
+
+      {menuOpen && (
+        <nav
+          id="mobile-compact-menu"
+          className="mobile-compact-menu"
+          aria-label="Menú compacto"
+        >
+          <div className="mobile-compact-grid">
+            {NAV_ITEMS.map((item) => {
+              const isActive = activeTool === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`mobile-compact-item${
+                    isActive ? ' mobile-compact-item--active' : ''
+                  }`}
+                  aria-current={isActive ? 'page' : undefined}
+                  onClick={() => handleNavigate(item.id)}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+          <button
+            type="button"
+            className="mobile-compact-help"
+            onClick={handleHelp}
+          >
+            Ayuda y guía de uso
+          </button>
+        </nav>
+      )}
     </header>
   );
 }
