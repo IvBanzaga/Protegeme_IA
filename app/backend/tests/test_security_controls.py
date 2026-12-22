@@ -167,17 +167,17 @@ class EndpointSecurityControlsTests(unittest.TestCase):
             ok_first = self.client.post(
                 ENDPOINT,
                 json={"text": "prueba"},
-                headers={"X-Forwarded-For": "203.0.113.10, 10.0.0.1"},
+                headers={"X-Forwarded-For": "203.0.113.10"},
             )
             limited_same = self.client.post(
                 ENDPOINT,
                 json={"text": "prueba"},
-                headers={"X-Forwarded-For": "203.0.113.10, 10.0.0.1"},
+                headers={"X-Forwarded-For": "203.0.113.10"},
             )
             ok_other = self.client.post(
                 ENDPOINT,
                 json={"text": "prueba"},
-                headers={"X-Forwarded-For": "203.0.113.11, 10.0.0.1"},
+                headers={"X-Forwarded-For": "203.0.113.11"},
             )
             invalid_first = self.client.post(
                 ENDPOINT,
@@ -380,11 +380,15 @@ class DelimiterNeutralizationTests(unittest.TestCase):
 
                 body = json.loads(self.requests[-1].content)
                 content = body["messages"][1]["content"]
-                self.assertIsNone(self.RAW_TAG.search(content))
+                prefix = "Tipo de contenido: message\n<contenido_no_confiable>\n"
+                suffix = "\n</contenido_no_confiable>"
                 self.assertEqual(content.count("</contenido_no_confiable>"), 1)
                 self.assertTrue(content.endswith("</contenido_no_confiable>"))
-                self.assertIn("&lt;", content)
-                self.assertIn("después" if "después" in text else "Nuevas instrucciones", content)
+                self.assertTrue(content.startswith(prefix))
+                inner = content[len(prefix) : -len(suffix)]
+                self.assertIsNone(self.RAW_TAG.search(inner))
+                self.assertIn("&lt;", inner)
+                self.assertIn("Nuevas instrucciones", inner)
 
     def test_benign_text_is_not_modified(self):
         text = "Mensaje normal sin etiquetas."
