@@ -14,13 +14,6 @@ const ERROR_MESSAGES = {
   504: 'El análisis está tardando demasiado. Inténtalo de nuevo en unos minutos.',
 };
 
-const SCOPE_ITEMS = [
-  'Urgencia artificial o amenazas de bloqueo inmediato.',
-  'Suplantación de bancos, paquetería o administraciones.',
-  'Petición de contraseñas, códigos SMS o pagos rápidos.',
-  'Enlaces sospechosos incluidos dentro del mensaje.',
-];
-
 function getErrorMessage(status) {
   return (
     ERROR_MESSAGES[status] ||
@@ -43,15 +36,10 @@ export default function MessageAnalyzer({ onBack }) {
   const [error, setError] = useState(null);
   const [result, setResult] = useState(null);
   const textareaRef = useRef(null);
-  const resultAnchorRef = useRef(null);
 
   useEffect(() => {
-    textareaRef.current?.focus();
-  }, []);
-
-  useEffect(() => {
-    if (result && resultAnchorRef.current?.scrollIntoView) {
-      resultAnchorRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (!result) {
+      textareaRef.current?.focus();
     }
   }, [result]);
 
@@ -113,33 +101,37 @@ export default function MessageAnalyzer({ onBack }) {
   return (
     <ToolLayout
       icon="message"
-      category="Análisis de mensajes"
       titleId="message-title"
-      title="Analiza un mensaje sospechoso"
-      description="Pega el texto de un SMS, WhatsApp u otra aplicación. Revisaremos posibles señales de fraude y te daremos recomendaciones sencillas."
-      privacyNotice="El contenido que escribas se envía al proveedor de IA para su análisis y no se guarda en esta aplicación. El resultado es orientativo: no confirma por sí solo que un mensaje sea fraudulento ni que sea seguro. Evita incluir datos que no sean necesarios."
-      scopeTitle="Qué señales revisamos"
-      scopeItems={SCOPE_ITEMS}
+      title="Analizar mensaje"
+      description="Pega un SMS, WhatsApp o texto sospechoso."
+      privacyNotice="El contenido se analiza con IA y no se guarda en esta aplicación. Resultado orientativo: evita pegar contraseñas o códigos reales."
       onBack={onBack}
+      showResult={Boolean(result)}
+      onEditInput={() => setResult(null)}
       result={
         result && (
-          <div ref={resultAnchorRef} className="result-anchor">
-            <AnalysisResult
-              result={result}
-              onAnalyzeAnother={clearForm}
-              onBack={onBack}
-            />
-          </div>
+          <AnalysisResult
+            result={result}
+            onAnalyzeAnother={clearForm}
+            onBack={onBack}
+          />
         )
       }
     >
-      <form className="analyzer-form" onSubmit={handleSubmit} aria-busy={isLoading}>
+      <form className="modal-form" onSubmit={handleSubmit} aria-busy={isLoading}>
         <div className="field-group">
           <div className="field-label-row">
             <label htmlFor="message-text" className="field-label">
-              Mensaje que quieres analizar
+              Texto del mensaje
             </label>
-            <span className="required-label">Obligatorio</span>
+            <span
+              id="message-counter"
+              className={`char-counter${
+                text.length > MAX_MESSAGE_LENGTH * 0.9 ? ' char-counter--warning' : ''
+              }`}
+            >
+              {text.length} / {MAX_MESSAGE_LENGTH}
+            </span>
           </div>
           <textarea
             ref={textareaRef}
@@ -148,26 +140,16 @@ export default function MessageAnalyzer({ onBack }) {
             value={text}
             onChange={(event) => setText(event.target.value)}
             maxLength={MAX_MESSAGE_LENGTH}
-            rows={9}
-            placeholder="Pega aquí el mensaje completo, incluido el enlace o el remitente si aparece."
+            rows={8}
+            placeholder="Pega aquí el mensaje completo, incluido cualquier enlace o remitente."
             aria-describedby="message-counter message-help"
             disabled={isLoading}
             spellCheck="true"
             autoComplete="off"
           />
-          <div className="field-meta">
-            <span id="message-help">
-              No incluyas contraseñas ni códigos de verificación reales.
-            </span>
-            <span
-              id="message-counter"
-              className={`char-counter${
-                text.length > MAX_MESSAGE_LENGTH * 0.9 ? ' char-counter--warning' : ''
-              }`}
-            >
-              {text.length} / {MAX_MESSAGE_LENGTH} caracteres
-            </span>
-          </div>
+          <p id="message-help" className="field-help">
+            No incluyas contraseñas ni códigos de verificación reales.
+          </p>
         </div>
 
         {error && (
@@ -177,6 +159,13 @@ export default function MessageAnalyzer({ onBack }) {
               <path d="M10 6.5v4.5M10 13.8h.01" />
             </svg>
             <p>{error}</p>
+          </div>
+        )}
+
+        {isLoading && (
+          <div className="loading-status" role="status" aria-live="polite">
+            <span className="spinner" aria-hidden="true" />
+            <span>Analizando el mensaje…</span>
           </div>
         )}
 
@@ -192,14 +181,15 @@ export default function MessageAnalyzer({ onBack }) {
           >
             Limpiar
           </button>
+          <button
+            type="button"
+            className="ghost-button"
+            onClick={onBack}
+            disabled={isLoading}
+          >
+            Cerrar
+          </button>
         </div>
-
-        {isLoading && (
-          <div className="loading-status" role="status" aria-live="polite">
-            <span className="spinner" aria-hidden="true" />
-            <span>Analizando el mensaje. Esto puede tardar unos segundos…</span>
-          </div>
-        )}
       </form>
     </ToolLayout>
   );

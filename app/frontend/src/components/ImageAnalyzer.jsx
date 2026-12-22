@@ -14,13 +14,6 @@ const ERROR_OVERRIDES = {
   503: 'El lector de texto de imágenes o el servicio de análisis no está disponible en este momento. Inténtalo de nuevo más tarde.',
 };
 
-const SCOPE_ITEMS = [
-  'Formatos admitidos: PNG, JPEG o WebP.',
-  'Tamaño máximo permitido: 2 MB.',
-  'Usa capturas nítidas y con texto legible para mejorar el OCR.',
-  'Recorta o tapa datos personales que no necesites analizar.',
-];
-
 function formatSize(bytes) {
   if (bytes >= 1_000_000) {
     return `${(bytes / 1_000_000).toFixed(1)} MB`;
@@ -37,11 +30,12 @@ export default function ImageAnalyzer({ onBack }) {
   const [error, setError] = useState(null);
   const [result, setResult] = useState(null);
   const fileInputRef = useRef(null);
-  const resultAnchorRef = useRef(null);
 
   useEffect(() => {
-    fileInputRef.current?.focus();
-  }, []);
+    if (!result) {
+      fileInputRef.current?.focus();
+    }
+  }, [result]);
 
   useEffect(() => {
     if (!file || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
@@ -56,12 +50,6 @@ export default function ImageAnalyzer({ onBack }) {
       }
     };
   }, [file]);
-
-  useEffect(() => {
-    if (result && resultAnchorRef.current?.scrollIntoView) {
-      resultAnchorRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  }, [result]);
 
   function clearForm() {
     setFile(null);
@@ -149,29 +137,26 @@ export default function ImageAnalyzer({ onBack }) {
   return (
     <ToolLayout
       icon="image"
-      category="Análisis de capturas"
       titleId="image-title"
-      title="Analiza una captura de pantalla"
-      description="Sube una captura de un mensaje, correo, SMS o conversación. Intentaremos leer su texto con OCR y revisar posibles señales de fraude."
-      privacyNotice="La imagen se procesa en memoria, no se guarda en esta aplicación y el texto extraído se envía al proveedor de IA para su análisis. El OCR puede leer mal letras, números o enlaces, por lo que el resultado es orientativo: no confirma por sí solo que el contenido sea fraudulento ni seguro. Formatos admitidos: PNG, JPEG o WebP, hasta 2 MB."
-      scopeTitle="Requisitos de la imagen"
-      scopeItems={SCOPE_ITEMS}
+      title="Analizar captura"
+      description="Sube una imagen nítida para leer su texto mediante OCR."
+      privacyNotice="La imagen se procesa en memoria y no se guarda en esta aplicación. Formatos admitidos: PNG, JPEG o WebP hasta 2 MB. El OCR puede cometer errores de lectura."
       onBack={onBack}
+      showResult={Boolean(result)}
+      onEditInput={() => setResult(null)}
       result={
         result && (
-          <div ref={resultAnchorRef} className="result-anchor">
-            <AnalysisResult
-              result={result}
-              onAnalyzeAnother={clearForm}
-              onBack={onBack}
-              analyzeAnotherLabel="Analizar otra captura"
-            />
-          </div>
+          <AnalysisResult
+            result={result}
+            onAnalyzeAnother={clearForm}
+            onBack={onBack}
+            analyzeAnotherLabel="Analizar otra captura"
+          />
         )
       }
     >
       <form
-        className="analyzer-form"
+        className="modal-form"
         onSubmit={handleSubmit}
         aria-busy={isLoading}
         noValidate
@@ -179,9 +164,11 @@ export default function ImageAnalyzer({ onBack }) {
         <div className="field-group">
           <div className="field-label-row">
             <label htmlFor="image-file" className="field-label">
-              Captura de pantalla
+              Imagen o captura de pantalla
             </label>
-            <span className="required-label">Obligatorio</span>
+            <span className="optional-label">
+              PNG, JPEG o WebP · Máx. {MAX_IMAGE_BYTES / 1_000_000} MB
+            </span>
           </div>
 
           <div
@@ -211,19 +198,17 @@ export default function ImageAnalyzer({ onBack }) {
                 </svg>
               </span>
               <p className="upload-primary-copy">
-                Arrastra una imagen aquí o{' '}
-                <span className="upload-action-link">selecciónala desde tu dispositivo</span>
+                Arrastra una captura aquí o{' '}
+                <span className="upload-action-link">selecciónala</span>
               </p>
               <p className="upload-meta-copy">
-                PNG, JPEG o WebP · Tamaño máximo: {MAX_IMAGE_BYTES / 1_000_000} MB
+                PNG, JPEG o WebP · Hasta {MAX_IMAGE_BYTES / 1_000_000} MB
               </p>
             </div>
           </div>
 
           <p id="image-help" className="field-help">
-            Usa una captura nítida y con letras legibles. Tamaño máximo:{' '}
-            {MAX_IMAGE_BYTES / 1_000_000} MB. El texto de una captura puede contener
-            datos personales; evita subir información que no sea necesaria.
+            Usa una captura nítida y evita subir datos personales innecesarios.
           </p>
 
           {file && (
@@ -232,15 +217,15 @@ export default function ImageAnalyzer({ onBack }) {
                 <img
                   src={previewUrl}
                   alt="Vista previa de la captura seleccionada"
-                  className="selected-file-thumb"
+                  className="selected-file-preview"
                 />
               )}
               <div className="selected-file-info">
                 <p className="selected-file">
-                  Archivo seleccionado: {file.name || 'captura'} ({formatSize(file.size)})
+                  {file.name || 'captura'} ({formatSize(file.size)})
                 </p>
                 <p className="selected-file-note">
-                  Lista para extraer el texto mediante OCR en el servidor.
+                  Lista para extracción de texto OCR y análisis.
                 </p>
               </div>
             </div>
@@ -257,6 +242,13 @@ export default function ImageAnalyzer({ onBack }) {
           </div>
         )}
 
+        {isLoading && (
+          <div className="loading-status" role="status" aria-live="polite">
+            <span className="spinner" aria-hidden="true" />
+            <span>Extrayendo texto por OCR y analizando…</span>
+          </div>
+        )}
+
         <div className="form-actions">
           <button type="submit" className="primary-button" disabled={isLoading}>
             {isLoading ? 'Analizando…' : 'Analizar captura'}
@@ -269,17 +261,15 @@ export default function ImageAnalyzer({ onBack }) {
           >
             Limpiar
           </button>
+          <button
+            type="button"
+            className="ghost-button"
+            onClick={onBack}
+            disabled={isLoading}
+          >
+            Cerrar
+          </button>
         </div>
-
-        {isLoading && (
-          <div className="loading-status" role="status" aria-live="polite">
-            <span className="spinner" aria-hidden="true" />
-            <span>
-              Extrayendo el texto de la imagen y analizándolo. Esto puede tardar unos
-              segundos…
-            </span>
-          </div>
-        )}
       </form>
     </ToolLayout>
   );

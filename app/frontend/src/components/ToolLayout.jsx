@@ -2,64 +2,82 @@ import { ToolIcon } from './BrandLogo.jsx';
 
 export default function ToolLayout({
   icon,
-  category,
   titleId,
   title,
   description,
   privacyNotice,
-  scopeTitle,
-  scopeItems = [],
   onBack,
+  showResult = false,
+  onEditInput,
   children,
   result,
 }) {
   return (
-    <section className="tool-section" aria-labelledby={titleId}>
-      <div className="tool-topbar">
-        <button type="button" className="back-link" onClick={onBack}>
-          <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-            <path d="M12.5 5 7.5 10l5 5" />
-          </svg>
-          <span>Volver a las opciones</span>
-        </button>
-      </div>
+    <section className="tool-sheet" aria-labelledby={titleId}>
+      <header className="tool-sheet-header">
+        <div className="tool-sheet-heading">
+          <button
+            type="button"
+            className="mobile-back-button"
+            onClick={onBack}
+            aria-label="Volver al panel principal"
+          >
+            <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+              <path d="M12.5 5 7.5 10l5 5" />
+            </svg>
+          </button>
 
-      <div className="tool-header">
-        <span className={`tool-header-icon tool-header-icon--${icon}`} aria-hidden="true">
-          <ToolIcon name={icon} />
-        </span>
-        <div className="tool-header-copy">
-          <p className="tool-kicker">{category}</p>
-          <h2 id={titleId}>{title}</h2>
-          <p className="tool-subtitle">{description}</p>
-        </div>
-      </div>
+          <span className={`tool-sheet-icon tool-sheet-icon--${icon}`} aria-hidden="true">
+            <ToolIcon name={icon} />
+          </span>
 
-      <div className="tool-workspace">
-        <div className="tool-main">
-          {children}
-          {result}
-        </div>
-
-        <aside className="tool-aside" aria-label="Información de privacidad y alcance">
-          <div className="aside-block">
-            <h3 className="aside-heading">Privacidad y alcance</h3>
-            <p className="privacy-notice" role="note">
-              {privacyNotice}
-            </p>
+          <div className="tool-sheet-title-wrap">
+            <h2 id={titleId}>{title}</h2>
+            <p className="tool-sheet-subtitle">{description}</p>
           </div>
+        </div>
 
-          {scopeItems.length > 0 && (
-            <div className="aside-block aside-block--separated">
-              <h3 className="aside-heading">{scopeTitle}</h3>
-              <ul className="aside-checklist">
-                {scopeItems.map((item, index) => (
-                  <li key={index}>{item}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </aside>
+        <button
+          type="button"
+          className="sheet-close-button"
+          onClick={onBack}
+          aria-label="Cerrar ventana"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
+        </button>
+      </header>
+
+      <div className="tool-sheet-body">
+        {showResult && result ? (
+          <div className="tool-sheet-result-view">
+            {onEditInput && (
+              <div className="result-view-bar">
+                <button
+                  type="button"
+                  className="inline-back-button"
+                  onClick={onEditInput}
+                >
+                  <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+                    <path d="M12.5 5 7.5 10l5 5" />
+                  </svg>
+                  <span>Modificar contenido enviado</span>
+                </button>
+              </div>
+            )}
+            {result}
+          </div>
+        ) : (
+          <>
+            {children}
+            {privacyNotice && (
+              <p className="privacy-notice" role="note">
+                {privacyNotice}
+              </p>
+            )}
+          </>
+        )}
       </div>
     </section>
   );

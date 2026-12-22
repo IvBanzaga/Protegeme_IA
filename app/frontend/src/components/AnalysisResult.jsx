@@ -1,27 +1,29 @@
+import { useState } from 'react';
+
 const RISK_META = {
   low: {
     label: 'Riesgo bajo',
     stepIndex: 0,
     description:
-      'No se aprecian señales claras de fraude en el texto. Esto no garantiza que el contenido sea seguro.',
+      'No se aprecian señales claras de fraude, aunque conviene mantener precaución.',
   },
   caution: {
     label: 'Precaución',
     stepIndex: 1,
     description:
-      'Hay algún indicio sospechoso que conviene revisar. El contenido es ambiguo o no aporta suficiente información.',
+      'Hay indicios ambiguos o falta contexto. Verifica siempre por un canal oficial.',
   },
   high: {
     label: 'Riesgo alto',
     stepIndex: 2,
     description:
-      'Se han detectado varios indicios compatibles con fraude. Actúa con prudencia y verifica por un canal oficial.',
+      'Varios indicios compatibles con fraude. Evita responder, pagar o abrir enlaces.',
   },
   critical: {
     label: 'Riesgo crítico',
     stepIndex: 3,
     description:
-      'Hay indicios claros y graves de intento de engaño. No compartas datos ni realices pagos y busca ayuda oficial si ya lo has hecho.',
+      'Indicios graves de engaño. No compartas datos ni pagos y contacta con la entidad oficial si ya interactuaste.',
   },
 };
 
@@ -36,13 +38,6 @@ const CONFIDENCE_LABELS = {
   low: 'Baja',
   medium: 'Media',
   high: 'Alta',
-};
-
-const CONTENT_TYPE_LABELS = {
-  message: 'Mensaje',
-  email: 'Correo electrónico',
-  url: 'Enlace',
-  image: 'Captura de pantalla',
 };
 
 const HEADING_PREFIX = /^#{1,6}\s+/;
@@ -158,10 +153,12 @@ export default function AnalysisResult({
   onBack,
   analyzeAnotherLabel = 'Analizar otro mensaje',
 }) {
+  const [activeTab, setActiveTab] = useState('signals');
+
   const riskKey = RISK_META[result.risk_level] ? result.risk_level : 'caution';
   const risk = RISK_META[riskKey];
   const confidence = CONFIDENCE_LABELS[result.confidence] || 'No indicada';
-  const contentTypeLabel = CONTENT_TYPE_LABELS[result.content_type] || null;
+  const hasScore = typeof result.score === 'number' && Number.isFinite(result.score);
   const summary = cleanDisplayText(
     result.summary,
     'No se ha recibido un resumen del análisis.',
@@ -185,6 +182,8 @@ export default function AnalysisResult({
   const preventiveActions = cleanTextList(result.preventive_actions);
   const ifAlreadyInteracted = cleanTextList(result.if_already_interacted);
   const limitations = cleanTextList(result.limitations);
+  const recommendationsCount =
+    preventiveActions.length + ifAlreadyInteracted.length;
 
   return (
     <section
@@ -198,16 +197,14 @@ export default function AnalysisResult({
               <RiskIcon level={riskKey} />
             </span>
             <div>
-              <p className="result-kicker">Resultado del análisis</p>
               <h2 id="result-title">{risk.label}</h2>
+              <p className="risk-description">{risk.description}</p>
             </div>
           </div>
           <span className={`risk-badge risk-badge--${result.risk_level}`}>
             {risk.label}
           </span>
         </div>
-
-        <p className="risk-description">{risk.description}</p>
 
         <div
           className="risk-meter"
@@ -230,38 +227,76 @@ export default function AnalysisResult({
           })}
         </div>
 
+        <div className="result-summary-inline">
+          <p>{summary}</p>
+        </div>
+
         <div className="result-meta-strip">
-          {contentTypeLabel && (
+          {hasScore && (
             <>
               <span>
-                Contenido analizado: <strong>{contentTypeLabel}</strong>
+                Puntuación: <strong className="tabular-value">{result.score}</strong>
               </span>
               <span aria-hidden="true">/</span>
             </>
           )}
-          <span className="confidence-line">
-            Confianza del análisis: <strong>{confidence}</strong>
+          <span>
+            Confianza: <strong>{confidence}</strong>
           </span>
           <span aria-hidden="true">/</span>
           <span>
-            Indicadores detectados: <strong className="tabular-value">{signals.length}</strong>
+            Indicadores: <strong className="tabular-value">{signals.length}</strong>
           </span>
         </div>
       </div>
 
       <div className="result-body">
-        <div className="result-summary">
-          <h3>Resumen</h3>
-          <p>{summary}</p>
+        <div className="result-tabs" role="tablist" aria-label="Detalle del resultado">
+          <button
+            type="button"
+            role="tab"
+            id="tab-signals"
+            aria-selected={activeTab === 'signals'}
+            aria-controls="panel-signals"
+            className={`result-tab${activeTab === 'signals' ? ' result-tab--active' : ''}`}
+            onClick={() => setActiveTab('signals')}
+          >
+            Indicadores ({signals.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-actions"
+            aria-selected={activeTab === 'actions'}
+            aria-controls="panel-actions"
+            className={`result-tab${activeTab === 'actions' ? ' result-tab--active' : ''}`}
+            onClick={() => setActiveTab('actions')}
+          >
+            Recomendaciones ({recommendationsCount})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-limitations"
+            aria-selected={activeTab === 'limitations'}
+            aria-controls="panel-limitations"
+            className={`result-tab${
+              activeTab === 'limitations' ? ' result-tab--active' : ''
+            }`}
+            onClick={() => setActiveTab('limitations')}
+          >
+            Alcance
+          </button>
         </div>
 
-        <div className="result-block">
-          <div className="result-block-header">
-            <h3>Señales detectadas</h3>
-            <span className="result-block-note">
-              Indicios orientativos observados en el contenido
-            </span>
-          </div>
+        <div
+          id="panel-signals"
+          role="tabpanel"
+          aria-labelledby="tab-signals"
+          className="result-tabpanel"
+          hidden={activeTab !== 'signals'}
+        >
+          <h3>Señales detectadas</h3>
           {signals.length > 0 ? (
             <ul className="signal-list">
               {signals.map((signal, index) => (
@@ -287,41 +322,54 @@ export default function AnalysisResult({
           )}
         </div>
 
-        <div className="result-recommendations-grid">
-          <div className="result-block result-block--guidance">
-            <h3>Acciones preventivas</h3>
-            {preventiveActions.length > 0 ? (
-              <ul className="action-list action-list--preventive">
-                {preventiveActions.map((action, index) => (
-                  <li key={`preventive-${index}`}>{action}</li>
-                ))}
-              </ul>
-            ) : (
-              <p className="muted-text">
-                No se han indicado acciones preventivas específicas.
-              </p>
-            )}
-          </div>
+        <div
+          id="panel-actions"
+          role="tabpanel"
+          aria-labelledby="tab-actions"
+          className="result-tabpanel"
+          hidden={activeTab !== 'actions'}
+        >
+          <div className="recommendations-stack">
+            <div className="recommendation-group">
+              <h3>Acciones preventivas</h3>
+              {preventiveActions.length > 0 ? (
+                <ul className="action-list action-list--preventive">
+                  {preventiveActions.map((action, index) => (
+                    <li key={`preventive-${index}`}>{action}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="muted-text">
+                  No se han indicado acciones preventivas específicas.
+                </p>
+              )}
+            </div>
 
-          <div className="result-block result-block--recovery">
-            <h3>Si ya has interactuado</h3>
-            {ifAlreadyInteracted.length > 0 ? (
-              <ul className="action-list action-list--recovery">
-                {ifAlreadyInteracted.map((action, index) => (
-                  <li key={`interacted-${index}`}>{action}</li>
-                ))}
-              </ul>
-            ) : (
-              <p className="muted-text">
-                No se han indicado actuaciones específicas para este caso. Si has
-                compartido datos, códigos o dinero, contacta con la entidad
-                correspondiente por su canal oficial.
-              </p>
-            )}
+            <div className="recommendation-group recommendation-group--divided">
+              <h3>Si ya has interactuado</h3>
+              {ifAlreadyInteracted.length > 0 ? (
+                <ul className="action-list action-list--recovery">
+                  {ifAlreadyInteracted.map((action, index) => (
+                    <li key={`interacted-${index}`}>{action}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="muted-text">
+                  Si has compartido datos, códigos o dinero, contacta con la entidad
+                  correspondiente por su canal oficial.
+                </p>
+              )}
+            </div>
           </div>
         </div>
 
-        <div className="result-block result-block--limitations">
+        <div
+          id="panel-limitations"
+          role="tabpanel"
+          aria-labelledby="tab-limitations"
+          className="result-tabpanel"
+          hidden={activeTab !== 'limitations'}
+        >
           <h3>Limitaciones</h3>
           {limitations.length > 0 ? (
             <ul className="limitations-list">
@@ -335,9 +383,8 @@ export default function AnalysisResult({
             </p>
           )}
           <p className="orientation-disclaimer" role="note">
-            Aviso importante: este análisis es orientativo y no garantiza la detección de
-            todas las amenazas ni confirma de forma definitiva un fraude. Ante cualquier
-            duda, contrasta la información por el canal oficial de la entidad.
+            Este resultado es orientativo y no garantiza la detección de todas las
+            amenazas ni confirma de forma definitiva un fraude.
           </p>
         </div>
 
@@ -346,7 +393,7 @@ export default function AnalysisResult({
             {analyzeAnotherLabel}
           </button>
           <button type="button" className="secondary-button" onClick={onBack}>
-            Volver a las opciones
+            Cerrar
           </button>
         </div>
       </div>
