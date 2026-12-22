@@ -2,6 +2,7 @@ import { useState } from 'react';
 import AnalyzeOption from './components/AnalyzeOption.jsx';
 import Header from './components/Header.jsx';
 import MobileBottomNav from './components/MobileBottomNav.jsx';
+import SecurityTips from './components/SecurityTips.jsx';
 import HelpModal from './components/HelpModal.jsx';
 import ToolModal from './components/ToolModal.jsx';
 import MessageAnalyzer from './components/MessageAnalyzer.jsx';
@@ -91,6 +92,8 @@ export default function App() {
               </li>
             ))}
           </ul>
+
+          <SecurityTips />
 
           <div className="launcher-privacy" role="note">
             <svg

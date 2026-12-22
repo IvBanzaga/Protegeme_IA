@@ -78,10 +78,7 @@ body {
 }
 
 body {
-  background:
-    radial-gradient(900px 460px at 18% -10%, rgba(2, 132, 199, 0.08) 0%, rgba(2, 132, 199, 0) 65%),
-    radial-gradient(800px 420px at 85% 100%, rgba(11, 49, 84, 0.05) 0%, rgba(11, 49, 84, 0) 65%),
-    var(--color-canvas);
+  background-color: var(--color-canvas);
 }
 
 h1,
@@ -125,9 +122,50 @@ textarea {
 }
 
 .app-shell {
+  position: relative;
+  isolation: isolate;
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
+  background:
+    radial-gradient(920px 480px at 50% 24%, rgba(14, 165, 233, 0.08) 0%, rgba(14, 165, 233, 0) 68%),
+    linear-gradient(180deg, #f3f7fc 0%, #eaf1f8 58%, #e2ecf6 100%);
+}
+
+/* Fondo tecnológico ambiental (red digital de protección + escudo translúcido) */
+.app-shell::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  background-image: url('./assets/images/cyber_protection_backdrop_1797942784072.jpg');
+  background-size: cover;
+  background-position: center bottom;
+  background-repeat: no-repeat;
+  opacity: 0.88;
+  pointer-events: none;
+}
+
+/* Capa semitransparente para despejar el centro y proteger la legibilidad */
+.app-shell::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(
+      ellipse 64% 58% at 50% 42%,
+      rgba(255, 255, 255, 0.72) 0%,
+      rgba(244, 248, 253, 0.44) 54%,
+      rgba(232, 241, 250, 0.14) 100%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(247, 250, 254, 0.74) 0%,
+      rgba(244, 248, 253, 0.28) 38%,
+      rgba(235, 243, 251, 0.18) 100%
+    );
+  pointer-events: none;
 }
 
 /* ==========================================================================
@@ -138,13 +176,13 @@ textarea {
   position: sticky;
   top: 0;
   z-index: 20;
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(10px);
-  border-bottom: 1px solid var(--color-border);
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(203, 217, 232, 0.85);
 }
 
 .site-header-inner {
-  width: min(100% - 2rem, 960px);
+  width: min(100% - 2rem, 1040px);
   height: 3.5rem;
   margin: 0 auto;
   display: flex;
@@ -392,15 +430,15 @@ textarea {
   flex: 1 0 auto;
   display: flex;
   justify-content: center;
-  align-items: flex-start;
-  padding: 1.5rem 1rem 2rem;
+  align-items: center;
+  padding: 1.75rem 1.5rem 2.25rem;
 }
 
 .launcher-panel {
-  width: min(100%, 760px);
+  width: min(100%, 860px);
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: 1.35rem;
 }
 
 .launcher-heading {
@@ -409,7 +447,7 @@ textarea {
 
 .launcher-heading h1 {
   font-family: var(--font-display);
-  font-size: clamp(1.55rem, 2.8vw, 2.05rem);
+  font-size: clamp(1.6rem, 2.8vw, 2.15rem);
   font-weight: 800;
   letter-spacing: -0.025em;
   line-height: 1.18;
@@ -420,7 +458,7 @@ textarea {
 .options-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1.1rem;
+  gap: 1.2rem;
 }
 
 /* Tarjetas visuales totalmente pulsables con iluminación llamativa en hover */
@@ -430,16 +468,18 @@ textarea {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.75rem;
+  gap: 0.8rem;
   width: 100%;
-  min-height: 13.75rem;
-  padding: 1.5rem 1.25rem 1.35rem;
-  border: 1.5px solid var(--color-border);
+  min-height: 14.5rem;
+  padding: 1.55rem 1.35rem 1.4rem;
+  border: 1px solid rgba(196, 213, 230, 0.92);
   border-radius: var(--radius-xl);
-  background: var(--color-surface);
+  background: rgba(255, 255, 255, 0.95);
   color: var(--color-navy-strong);
   text-align: center;
-  box-shadow: var(--shadow-tile);
+  box-shadow:
+    0 2px 6px rgba(11, 49, 84, 0.05),
+    0 12px 28px rgba(11, 49, 84, 0.07);
   cursor: pointer;
   overflow: hidden;
   transition:
@@ -462,8 +502,8 @@ textarea {
 .option-visual {
   display: grid;
   place-items: center;
-  width: 8.5rem;
-  height: 8.5rem;
+  width: 8.75rem;
+  height: 8.75rem;
   transition: transform 200ms var(--ease-out), filter 200ms var(--ease-out);
 }
 
@@ -576,15 +616,109 @@ textarea {
   filter: saturate(1.12);
 }
 
+/* ==========================================================================
+   Consejos contextuales para protegerte (zona inferior compacta en escritorio)
+   ========================================================================== */
+
+.security-tips {
+  margin-top: 0.35rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.security-tips-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.4rem 1rem;
+  padding: 0 0.15rem;
+}
+
+.security-tips-header h2 {
+  font-family: var(--font-display);
+  font-size: 0.92rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--color-navy);
+}
+
+.security-tips-tagline {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--color-muted);
+}
+
+.security-tips-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.8rem;
+}
+
+.security-tip-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  padding: 0.8rem 0.95rem;
+  border: 1px solid rgba(196, 213, 230, 0.82);
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(8px);
+}
+
+.security-tip-icon {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  flex-shrink: 0;
+  border-radius: var(--radius-sm);
+  background: rgba(224, 242, 254, 0.85);
+  color: var(--color-tech-strong);
+}
+
+.security-tip-icon svg {
+  width: 1.08rem;
+  height: 1.08rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.security-tip-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.security-tip-copy h3 {
+  font-family: var(--font-display);
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--color-navy-strong);
+  line-height: 1.25;
+}
+
+.security-tip-copy p {
+  font-size: 0.79rem;
+  line-height: 1.4;
+  color: var(--color-ink-secondary);
+}
+
 .launcher-privacy {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 0.65rem;
   padding: 0.72rem 1rem;
-  border: 1px solid #dbe7f7;
+  border: 1px solid rgba(205, 224, 245, 0.92);
   border-radius: 0.9rem;
-  background: #f0f6ff;
+  background: rgba(240, 246, 255, 0.88);
+  backdrop-filter: blur(8px);
   color: var(--color-ink-secondary);
   font-size: 0.83rem;
   line-height: 1.45;
@@ -1873,6 +2007,20 @@ textarea {
    ========================================================================== */
 
 @media (max-width: 760px) {
+  .app-shell::before {
+    opacity: 0.34;
+    background-position: right bottom;
+  }
+
+  .app-shell::after {
+    background: linear-gradient(
+      180deg,
+      rgba(246, 250, 254, 0.86) 0%,
+      rgba(242, 247, 252, 0.72) 55%,
+      rgba(235, 243, 251, 0.6) 100%
+    );
+  }
+
   .primary-nav {
     display: none;
   }
@@ -1885,7 +2033,17 @@ textarea {
     display: flex;
   }
 
+  .security-tips {
+    display: none;
+  }
+
+  .launcher-privacy {
+    backdrop-filter: none;
+    background: rgba(240, 246, 255, 0.96);
+  }
+
   .launcher-stage {
+    align-items: flex-start;
     padding-bottom: calc(5.25rem + env(safe-area-inset-bottom));
   }
 
