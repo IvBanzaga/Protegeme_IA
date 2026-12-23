@@ -218,20 +218,54 @@ def _extract_text(payload: dict[str, Any]) -> str:
     return text
 
 
-# Caracteres que pueden actuar como delimitadores angulares, incluidos los
-# equivalentes de ancho completo y matemáticos. Se escapan todos a entidades
-# HTML; así cualquier variante de la etiqueta con atributos, barras simples o
-# dobles, espacios, mayúsculas o caracteres invisibles queda neutralizada.
+# Signos angulares que pueden actuar como delimitadores: ASCII, ancho
+# completo, formas pequeñas y de presentación vertical, matemáticos, CJK,
+# comillas/ornamentos angulares y otros corchetes angulares Unicode. Se escapan
+# todos a entidades HTML; así las variantes de la etiqueta con atributos,
+# barras simples o dobles, espacios, mayúsculas o caracteres invisibles quedan
+# neutralizadas sin introducir delimitadores nuevos. El conjunto es explícito
+# y finito; los signos no listados no se transforman (ver riesgo residual).
 _ANGLE_BRACKET_TABLE = str.maketrans(
     {
+        # ASCII
         "<": "&lt;",
         ">": "&gt;",
+        # Ancho completo, formas pequeñas y de presentación vertical
         "＜": "&lt;",
         "＞": "&gt;",
         "﹤": "&lt;",
         "﹥": "&gt;",
+        "︽": "&lt;",
+        "︾": "&gt;",
+        "︿": "&lt;",
+        "﹀": "&gt;",
+        # Matemáticos
         "⟨": "&lt;",
         "⟩": "&gt;",
+        "⟪": "&lt;",
+        "⟫": "&gt;",
+        # CJK y comillas/ornamentos angulares
+        "〈": "&lt;",
+        "〉": "&gt;",
+        "《": "&lt;",
+        "》": "&gt;",
+        "«": "&lt;",
+        "»": "&gt;",
+        "‹": "&lt;",
+        "›": "&gt;",
+        "〈": "&lt;",
+        "〉": "&gt;",
+        "❬": "&lt;",
+        "❭": "&gt;",
+        "❮": "&lt;",
+        "❯": "&gt;",
+        "❰": "&lt;",
+        "❱": "&gt;",
+        # Otros corchetes angulares Unicode
+        "⦑": "&lt;",
+        "⦒": "&gt;",
+        "⧼": "&lt;",
+        "⧽": "&gt;",
     }
 )
 
@@ -239,16 +273,19 @@ _ANGLE_BRACKET_TABLE = str.maketrans(
 def _escape_untrusted_tags(text: str) -> str:
     """Neutraliza cualquier intento de etiqueta delimitadora en el contenido.
 
-    Escapa los ángulos ASCII y sus equivalentes Unicode de ancho completo,
-    pequeños o matemáticos. El delimitador real sólo existe fuera del bloque
-    que construye el backend; dentro del contenido no debe quedar ningún
-    carácter angular que el modelo pueda interpretar como apertura/cierre,
-    aunque la etiqueta incluya atributos, barras simples o dobles, mayúsculas,
-    espacios o controles. El resto del mensaje se conserva.
+    Escapa los signos angulares ASCII y el conjunto explícito de signos
+    angulares Unicode equivalentes (ancho completo, formas pequeñas/verticales,
+    matemáticos, CJK, comillas y ornamentos). El delimitador real sólo existe
+    fuera del bloque que construye el backend; dentro del contenido no debe
+    quedar ninguno de esos caracteres que el modelo pueda interpretar como
+    apertura o cierre, aunque la etiqueta incluya atributos, barras simples o
+    dobles, mayúsculas, espacios o controles. La sustitución es determinista y
+    usa entidades HTML que no introducen nuevos ángulos; el resto del mensaje
+    se conserva comprensible.
 
-    Esta neutralización es una capa de defensa en profundidad y no sustituye
-    a las instrucciones del sistema ni a la validación estructural de salida
-    frente a inyección semántica.
+    Es una capa de defensa en profundidad y no sustituye a las instrucciones
+    del sistema ni a la validación estructural de salida frente a inyección
+    semántica. Los signos Unicode no incluidos en la tabla no se transforman.
     """
     return text.translate(_ANGLE_BRACKET_TABLE)
 

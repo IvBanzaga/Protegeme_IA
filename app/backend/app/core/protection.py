@@ -24,6 +24,16 @@ from typing import Any
 
 from app.core.config import Settings
 
+# Mensaje estático común para el límite de concurrencia (H-05/H-10).
+MESSAGE_CONCURRENCY_LIMIT = (
+    "El servicio está recibiendo demasiadas solicitudes simultáneas. "
+    "Inténtalo de nuevo en unos minutos."
+)
+
+# Clave de estado por petición con la que el middleware indica al endpoint de
+# imagen que ya mantiene adquirido el cupo de concurrencia (H-10).
+IMAGE_GATE_HELD_STATE_KEY = "protegeme_image_gate_held"
+
 
 @dataclass(frozen=True, slots=True)
 class RateLimitDecision:

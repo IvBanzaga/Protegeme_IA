@@ -8,12 +8,16 @@ interruptor de servicio y limitación de frecuencia.
 
 from __future__ import annotations
 
-from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi import APIRouter, File, HTTPException, Request, UploadFile
 from starlette.formparsers import MultiPartParser
 
 from app.core import config
 from app.core.config import MAX_IMAGE_UPLOAD_BYTES_LIMIT
-from app.core.protection import get_concurrency_gate
+from app.core.protection import (
+    IMAGE_GATE_HELD_STATE_KEY,
+    MESSAGE_CONCURRENCY_LIMIT,
+    get_concurrency_gate,
+)
 from app.schemas.analysis import AnalysisResult, ContentType
 from app.schemas.email import EmailAnalysisRequest
 from app.schemas.message import MessageAnalysisRequest
@@ -31,11 +35,6 @@ router = APIRouter(prefix="/api", tags=["análisis"])
 # Mantener la imagen recibida por multipart en memoria durante su parseo.
 # El guard limita el cuerpo completo y el endpoint limita el archivo.
 MultiPartParser.spool_max_size = MAX_IMAGE_UPLOAD_BYTES_LIMIT + 1
-
-MESSAGE_CONCURRENCY_LIMIT = (
-    "El servicio está recibiendo demasiadas solicitudes simultáneas. "
-    "Inténtalo de nuevo en unos minutos."
-)
 
 IMAGE_TOO_LARGE = (
     "La imagen supera el tamaño máximo permitido. "
@@ -250,20 +249,28 @@ def analyze_url(payload: UrlAnalysisRequest) -> AnalysisResult:
     response_model=AnalysisResult,
     summary="Analiza una captura de pantalla mediante OCR",
 )
-def analyze_image(image: UploadFile = File(...)) -> AnalysisResult:
+def analyze_image(
+    request: Request,
+    image: UploadFile = File(...),
+) -> AnalysisResult:
     """Valida una imagen en memoria, extrae su texto con OCR y lo analiza.
 
     Se aceptan PNG, JPEG y WebP comprobados por firma de bytes, con límite de
     tamaño y dimensiones. La imagen no se guarda ni se ejecuta; el texto OCR se
     envía al proveedor como contenido no confiable.
 
-    La lectura acotada, la validación/decodificación de la imagen, el OCR y la
-    llamada al proveedor se ejecutan dentro del cupo de concurrencia y fuera
-    del bucle de eventos (endpoint síncrono). El semáforo se libera siempre en
-    ``finally``, también ante errores de validación u OCR.
+    El cupo de concurrencia lo mantiene el middleware desde antes de leer el
+    cuerpo y de que FastAPI parsee el multipart (H-10); el endpoint lo respeta
+    y, si se invoca sin ese middleware, lo adquiere como respaldo. La lectura
+    acotada, la validación/decodificación de la imagen, el OCR y la llamada al
+    proveedor se ejecutan dentro del cupo y fuera del bucle de eventos
+    (endpoint síncrono). El semáforo se libera siempre en ``finally``, también
+    ante errores de lectura, validación u OCR.
     """
     settings = config.get_settings()
-    gate = _acquire_gate()
+    gate = None
+    if not getattr(request.state, IMAGE_GATE_HELD_STATE_KEY, False):
+        gate = _acquire_gate()
     try:
         try:
             raw = image.file.read(settings.max_image_upload_bytes + 1)
@@ -295,6 +302,7 @@ def analyze_image(image: UploadFile = File(...)) -> AnalysisResult:
         text = ocr_service.build_image_analysis_text(extracted_text)
         result = _call_provider(ContentType.IMAGE, text)
     finally:
-        gate.release()
+        if gate is not None:
+            gate.release()
 
     return _ensure_limitation(result, IMAGE_LIMITATION)

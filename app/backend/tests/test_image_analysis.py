@@ -12,13 +12,16 @@ import io
 import random
 import threading
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
 
 import httpx
 from fastapi.testclient import TestClient
 from PIL import Image, ImageDraw, ImageFont
+from starlette.formparsers import MultiPartParser
 
 from app.core import config as backend_config
+from app.core.guard import RequestGuardMiddleware
 from app.core.protection import get_concurrency_gate, reset_protection_state
 from app.main import app
 from app.schemas.analysis import ContentType
@@ -372,6 +375,264 @@ class ImageEndpointTests(unittest.TestCase):
                     ocr_service.validate_image_bytes(
                         make_dimension_png(width, height)
                     )
+
+    # TEST-31 (H-10/R-27): el parseo multipart ocurre dentro del cupo y se
+    # evita cuando el cupo está ocupado.
+    def test_test31_multipart_parse_waits_for_concurrency_gate(self):
+        self.use_settings(max_concurrent_analyses=1, rate_limit_requests=1000)
+        gate = get_concurrency_gate(1)
+        self.assertTrue(gate.acquire(blocking=False))
+        original_parse = MultiPartParser.parse
+        parse_calls = {"count": 0}
+
+        async def counting_parse(parser):
+            parse_calls["count"] += 1
+            return await original_parse(parser)
+
+        try:
+            with (
+                patch.object(MultiPartParser, "parse", new=counting_parse),
+                patch.object(ocr_service, "validate_image_bytes") as mock_validate,
+            ):
+                blocked = self.upload(make_image_bytes("PNG"))
+            self.assertEqual(blocked.status_code, 503)
+            self.assertIn("simultáneas", blocked.json()["detail"])
+            self.assertEqual(parse_calls["count"], 0)
+            mock_validate.assert_not_called()
+            self.mock_ocr_text.assert_not_called()
+            self.mock_request.assert_not_called()
+        finally:
+            gate.release()
+
+        self.mock_ocr_text.return_value = "Texto OCR de prueba"
+        self.mock_request.return_value = make_result(ContentType.IMAGE)
+        with patch.object(MultiPartParser, "parse", new=counting_parse):
+            allowed = self.upload(make_image_bytes("PNG"))
+        self.assertEqual(allowed.status_code, 200)
+        self.assertEqual(parse_calls["count"], 1)
+        self.mock_request.assert_called_once()
+
+    def test_test31_simultaneous_multipart_requests_respect_gate(self):
+        self.use_settings(max_concurrent_analyses=1, rate_limit_requests=1000)
+        self.mock_ocr_text.return_value = "Texto OCR de prueba"
+        self.mock_request.return_value = make_result(ContentType.IMAGE)
+        png = make_image_bytes("PNG")
+        started = threading.Event()
+        release = threading.Event()
+        original_validate = ocr_service.validate_image_bytes
+        original_parse = MultiPartParser.parse
+        state = {"validate": 0, "parse": 0}
+        lock = threading.Lock()
+
+        def blocking_validate(data, **kwargs):
+            with lock:
+                state["validate"] += 1
+            started.set()
+            release.wait(timeout=10)
+            return original_validate(data, **kwargs)
+
+        async def counting_parse(parser):
+            with lock:
+                state["parse"] += 1
+            return await original_parse(parser)
+
+        def send_image():
+            return TestClient(app).post(
+                ENDPOINT,
+                files={"image": ("captura.png", png, "image/png")},
+            )
+
+        with (
+            patch.object(
+                ocr_service,
+                "validate_image_bytes",
+                side_effect=blocking_validate,
+            ),
+            patch.object(MultiPartParser, "parse", new=counting_parse),
+        ):
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                first_future = pool.submit(send_image)
+                try:
+                    self.assertTrue(started.wait(5))
+                    second = self.upload(png)
+                    self.assertEqual(second.status_code, 503)
+                    self.assertIn(
+                        "simultáneas", second.json()["detail"]
+                    )
+                    with lock:
+                        self.assertEqual(state["parse"], 1)
+                        self.assertEqual(state["validate"], 1)
+                finally:
+                    release.set()
+                first = first_future.result(timeout=10)
+
+            self.assertEqual(first.status_code, 200)
+            self.assertEqual(self.mock_request.call_count, 1)
+
+            third = self.upload(png)
+            self.assertEqual(third.status_code, 200)
+            self.assertEqual(self.mock_request.call_count, 2)
+            with lock:
+                self.assertEqual(state["parse"], 2)
+                self.assertEqual(state["validate"], 2)
+
+    def test_test31_parse_error_releases_concurrency_gate(self):
+        self.use_settings(max_concurrent_analyses=1, rate_limit_requests=1000)
+        marker = "fallo de parseo simulado"
+
+        async def failing_parse(parser):
+            raise RuntimeError(marker)
+
+        client = TestClient(app, raise_server_exceptions=False)
+        with patch.object(MultiPartParser, "parse", new=failing_parse):
+            failed = client.post(
+                ENDPOINT,
+                files={"image": ("captura.png", make_image_bytes("PNG"), "image/png")},
+            )
+        self.assertEqual(failed.status_code, 400)
+        self.assertNotIn(marker, failed.text)
+        self.mock_ocr_text.assert_not_called()
+        self.mock_request.assert_not_called()
+
+        gate = get_concurrency_gate(1)
+        self.assertTrue(gate.acquire(blocking=False))
+        gate.release()
+
+        self.mock_ocr_text.return_value = "Texto OCR de prueba"
+        self.mock_request.return_value = make_result(ContentType.IMAGE)
+        allowed = self.upload(make_image_bytes("PNG"))
+        self.assertEqual(allowed.status_code, 200)
+        self.mock_request.assert_called_once()
+
+    def test_test31_ocr_error_releases_concurrency_gate(self):
+        self.use_settings(max_concurrent_analyses=1, rate_limit_requests=1000)
+        marker = "DETALLE-OCR-INTERNO"
+        self.mock_ocr_text.side_effect = ocr_service.OcrProcessingError(marker)
+        failed = self.upload(make_image_bytes("PNG"))
+        self.assertEqual(failed.status_code, 422)
+        self.assertNotIn(marker, failed.text)
+        self.mock_request.assert_not_called()
+
+        self.mock_ocr_text.side_effect = None
+        self.mock_ocr_text.return_value = "Texto OCR de prueba"
+        self.mock_request.return_value = make_result(ContentType.IMAGE)
+        allowed = self.upload(make_image_bytes("PNG"))
+        self.assertEqual(allowed.status_code, 200)
+        self.mock_request.assert_called_once()
+
+    def test_test31_provider_error_releases_concurrency_gate(self):
+        self.use_settings(max_concurrent_analyses=1, rate_limit_requests=1000)
+        marker = "DETALLE-PROVEEDOR-INTERNO"
+        self.mock_ocr_text.return_value = "Texto OCR de prueba"
+        self.mock_request.side_effect = cohere_service.CohereUnavailableError(marker)
+        failed = self.upload(make_image_bytes("PNG"))
+        self.assertEqual(failed.status_code, 503)
+        self.assertNotIn(marker, failed.text)
+
+        self.mock_request.side_effect = None
+        self.mock_request.return_value = make_result(ContentType.IMAGE)
+        gate = get_concurrency_gate(1)
+        self.assertTrue(gate.acquire(blocking=False))
+        gate.release()
+        allowed = self.upload(make_image_bytes("PNG"))
+        self.assertEqual(allowed.status_code, 200)
+        self.assertEqual(self.mock_request.call_count, 2)
+
+    def test_test31_body_read_error_releases_concurrency_gate(self):
+        settings = make_settings(max_concurrent_analyses=1)
+        reset_protection_state()
+
+        async def receive():
+            raise RuntimeError("fallo de lectura simulado")
+
+        async def send(message):
+            return None
+
+        async def unused_app(scope, receive, send):
+            raise AssertionError("El endpoint no debe ejecutarse")
+
+        async def scenario():
+            middleware = RequestGuardMiddleware(
+                unused_app, settings_getter=lambda: settings
+            )
+            scope = {
+                "type": "http",
+                "method": "POST",
+                "path": ENDPOINT,
+                "headers": [],
+                "client": ("127.0.0.1", 12345),
+            }
+            with self.assertRaises(RuntimeError):
+                await middleware(scope, receive, send)
+
+        asyncio.run(scenario())
+        gate = get_concurrency_gate(1)
+        self.assertTrue(gate.acquire(blocking=False))
+        gate.release()
+        self.addCleanup(reset_protection_state)
+
+    # TEST-35 (H-11): la variante con barra final consume un único cupo.
+    def test_test35_trailing_slash_first_request_consumes_single_slot(self):
+        self.use_settings(rate_limit_requests=1, rate_limit_window_seconds=60)
+        self.mock_request.return_value = make_result(ContentType.IMAGE)
+        png = make_image_bytes("PNG")
+
+        first = self.client.post(
+            f"{ENDPOINT}/",
+            files={"image": ("captura.png", png, "image/png")},
+            follow_redirects=True,
+        )
+        second = self.client.post(
+            ENDPOINT,
+            files={"image": ("captura.png", png, "image/png")},
+            follow_redirects=True,
+        )
+
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(first.history, [])
+        self.assertEqual(second.status_code, 429)
+        self.assertEqual(self.mock_request.call_count, 1)
+
+    def test_test35_encoded_trailing_slash_uses_single_slot(self):
+        self.use_settings(rate_limit_requests=1, rate_limit_window_seconds=60)
+        self.mock_request.return_value = make_result(ContentType.IMAGE)
+        png = make_image_bytes("PNG")
+
+        first = self.client.post(
+            f"{ENDPOINT}%2F",
+            files={"image": ("captura.png", png, "image/png")},
+            follow_redirects=True,
+        )
+        second = self.client.post(
+            ENDPOINT,
+            files={"image": ("captura.png", png, "image/png")},
+            follow_redirects=True,
+        )
+
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(first.history, [])
+        self.assertEqual(second.status_code, 429)
+        self.assertEqual(self.mock_request.call_count, 1)
+
+    def test_test35_image_route_variants_do_not_bypass_controls(self):
+        self.use_settings(rate_limit_requests=1000)
+        png = make_image_bytes("PNG")
+        for variant in (
+            "/api/analyze//image",
+            f"{ENDPOINT}//",
+            f"{ENDPOINT}/extra/",
+            "/api/analyze/image//extra",
+        ):
+            with self.subTest(variant=variant):
+                response = self.client.post(
+                    variant,
+                    files={"image": ("captura.png", png, "image/png")},
+                    follow_redirects=False,
+                )
+                expected = 307 if variant == f"{ENDPOINT}//" else 404
+                self.assertEqual(response.status_code, expected)
+        self.mock_ocr_text.assert_not_called()
+        self.mock_request.assert_not_called()
 
     # TEST-33: mismos criterios para /api/analyze/image y con barra final.
     def test_test33_image_criteria_are_coherent_with_trailing_slash(self):
