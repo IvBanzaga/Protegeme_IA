@@ -1,11 +1,19 @@
 """Middleware ASGI de protección temprana para el backend de ProtegeMe AI.
 
-Aplica, en este orden y antes de llegar al endpoint de análisis:
-1. Límite de tamaño del cuerpo HTTP (H-04): responde 413 estático sin parsear.
+Aplica, en este orden, antes de llegar al endpoint de análisis:
+1. Límite de tamaño declarado (``Content-Length``) sin leer el cuerpo (H-04).
 2. Interruptor de servicio (H-02): con SERVICE_ENABLED=false responde 503
    estático y no invoca el proveedor.
 3. Límite de frecuencia por cliente (H-01): responde 429 estático y no invoca
    el proveedor.
+4. Lectura acotada del cuerpo (``Content-Length`` ausente/incorrecto o
+   ``chunked``): al superar el límite responde 413 estático sin entregar la
+   petición al endpoint (H-04/H-09).
+
+Los controles 2 y 3 se evalúan antes de consumir el cuerpo para no gastar
+memoria/ancho de banda en peticiones que serán rechazadas. El literal de la
+subida de imagen se aplica tanto a ``/api/analyze/image`` como a su variante
+con barra final (O-11).
 
 Los mensajes son estáticos, en español y no revelan configuración ni secretos.
 """
@@ -34,7 +42,8 @@ MESSAGE_RATE_LIMITED = (
 )
 
 _BODY_METHODS = {"POST", "PUT", "PATCH"}
-_IMAGE_ENDPOINT_PATH = "/api/analyze/image"
+_ANALYZE_PATH_PREFIX = "/api/analyze/"
+_IMAGE_ENDPOINT_PATHS = frozenset({"/api/analyze/image", "/api/analyze/image/"})
 _IMAGE_MULTIPART_OVERHEAD_BYTES = 65_536
 
 
@@ -131,10 +140,11 @@ class RequestGuardMiddleware:
         method = str(scope.get("method", "")).upper()
         path = str(scope.get("path", ""))
 
-        # H-04: rechazo temprano por tamaño de cuerpo. La subida de imagen
-        # tiene su propio límite (archivo + sobrecarga multipart) dentro del
-        # máximo de plataforma; el resto de rutas mantiene el límite general.
-        if method == "POST" and path == _IMAGE_ENDPOINT_PATH:
+        # H-04/O-11: rechazo temprano por tamaño declarado sin consumir cuerpo.
+        # La subida de imagen tiene su propio límite (archivo + sobrecarga
+        # multipart) tanto con barra final como sin ella; el resto de rutas
+        # mantiene el límite general.
+        if method == "POST" and path in _IMAGE_ENDPOINT_PATHS:
             limit = (
                 settings.max_image_upload_bytes
                 + _IMAGE_MULTIPART_OVERHEAD_BYTES
@@ -146,6 +156,30 @@ class RequestGuardMiddleware:
             await _send_json(send, 413, MESSAGE_PAYLOAD_TOO_LARGE)
             return
 
+        # H-02, H-01 y H-09: SERVICE_ENABLED y límite de frecuencia se
+        # comprueban antes de leer el cuerpo. Así una petición rechazada no
+        # consume el cuerpo completo (chunked o no) ni memoria asociada.
+        if path.startswith(_ANALYZE_PATH_PREFIX):
+            if not settings.service_enabled:
+                await _send_json(send, 503, MESSAGE_SERVICE_DISABLED)
+                return
+
+            client_key = resolve_client_ip(
+                scope, settings.rate_limit_client_ip_header
+            )
+            decision = get_rate_limiter(settings).check(client_key)
+            if not decision.allowed:
+                await _send_json(
+                    send,
+                    429,
+                    MESSAGE_RATE_LIMITED,
+                    {"Retry-After": str(decision.retry_after)},
+                )
+                return
+
+        # H-04/H-09: lectura acotada para cuerpos sin Content-Length fiable o
+        # enviados en chunked. Si la suma supera el límite se responde 413 y no
+        # se llama al endpoint.
         if method in _BODY_METHODS:
             body, too_large = await self._read_bounded_body(receive, limit)
             if too_large:
@@ -167,24 +201,5 @@ class RequestGuardMiddleware:
                 return await receive()
 
             receive = replay_receive
-
-        # H-02 y H-01: controles sobre los endpoints de análisis.
-        if path.startswith("/api/analyze/"):
-            if not settings.service_enabled:
-                await _send_json(send, 503, MESSAGE_SERVICE_DISABLED)
-                return
-
-            client_key = resolve_client_ip(
-                scope, settings.rate_limit_client_ip_header
-            )
-            decision = get_rate_limiter(settings).check(client_key)
-            if not decision.allowed:
-                await _send_json(
-                    send,
-                    429,
-                    MESSAGE_RATE_LIMITED,
-                    {"Retry-After": str(decision.retry_after)},
-                )
-                return
 
         await self.app(scope, receive, send)

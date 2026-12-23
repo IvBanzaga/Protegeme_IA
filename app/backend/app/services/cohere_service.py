@@ -12,7 +12,6 @@ contenido de las peticiones, y no expone el texto bruto del proveedor.
 from __future__ import annotations
 
 import json
-import re
 from typing import Any
 
 import httpx
@@ -219,27 +218,39 @@ def _extract_text(payload: dict[str, Any]) -> str:
     return text
 
 
-UNTRUSTED_TAG_PATTERN = re.compile(
-    r"<\s*/?\s*contenido[\s_-]*no[\s_-]*confiable\s*/?\s*>",
-    re.IGNORECASE,
+# Caracteres que pueden actuar como delimitadores angulares, incluidos los
+# equivalentes de ancho completo y matemáticos. Se escapan todos a entidades
+# HTML; así cualquier variante de la etiqueta con atributos, barras simples o
+# dobles, espacios, mayúsculas o caracteres invisibles queda neutralizada.
+_ANGLE_BRACKET_TABLE = str.maketrans(
+    {
+        "<": "&lt;",
+        ">": "&gt;",
+        "＜": "&lt;",
+        "＞": "&gt;",
+        "﹤": "&lt;",
+        "﹥": "&gt;",
+        "⟨": "&lt;",
+        "⟩": "&gt;",
+    }
 )
 
 
 def _escape_untrusted_tags(text: str) -> str:
-    """Neutraliza cualquier variante de la etiqueta delimitadora del usuario.
+    """Neutraliza cualquier intento de etiqueta delimitadora en el contenido.
 
-    Neutraliza apertura/cierre, mayúsculas y minúsculas, espacios internos,
-    tabulaciones, saltos de línea y barras opcionales. Se escapan los ángulos
-    para que la etiqueta no pueda interpretarse como cierre o reapertura del
-    bloque. No elimina ni altera el resto del mensaje.
+    Escapa los ángulos ASCII y sus equivalentes Unicode de ancho completo,
+    pequeños o matemáticos. El delimitador real sólo existe fuera del bloque
+    que construye el backend; dentro del contenido no debe quedar ningún
+    carácter angular que el modelo pueda interpretar como apertura/cierre,
+    aunque la etiqueta incluya atributos, barras simples o dobles, mayúsculas,
+    espacios o controles. El resto del mensaje se conserva.
 
     Esta neutralización es una capa de defensa en profundidad y no sustituye
-    a las instrucciones del sistema ni a la validación estructural de salida.
+    a las instrucciones del sistema ni a la validación estructural de salida
+    frente a inyección semántica.
     """
-    return UNTRUSTED_TAG_PATTERN.sub(
-        lambda match: match.group(0).replace("<", "&lt;").replace(">", "&gt;"),
-        text,
-    )
+    return text.translate(_ANGLE_BRACKET_TABLE)
 
 
 def request_analysis(

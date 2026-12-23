@@ -256,32 +256,37 @@ def analyze_image(image: UploadFile = File(...)) -> AnalysisResult:
     Se aceptan PNG, JPEG y WebP comprobados por firma de bytes, con límite de
     tamaño y dimensiones. La imagen no se guarda ni se ejecuta; el texto OCR se
     envía al proveedor como contenido no confiable.
+
+    La lectura acotada, la validación/decodificación de la imagen, el OCR y la
+    llamada al proveedor se ejecutan dentro del cupo de concurrencia y fuera
+    del bucle de eventos (endpoint síncrono). El semáforo se libera siempre en
+    ``finally``, también ante errores de validación u OCR.
     """
     settings = config.get_settings()
-    try:
-        raw = image.file.read(settings.max_image_upload_bytes + 1)
-    finally:
-        try:
-            image.file.close()
-        except OSError:
-            pass
-
-    if not isinstance(raw, (bytes, bytearray)) or not raw:
-        raise HTTPException(status_code=422, detail=IMAGE_INVALID)
-    raw_bytes = bytes(raw)
-    if len(raw_bytes) > settings.max_image_upload_bytes:
-        raise HTTPException(status_code=413, detail=IMAGE_TOO_LARGE)
-
-    try:
-        ocr_service.validate_image_bytes(
-            raw_bytes,
-            max_bytes=settings.max_image_upload_bytes,
-        )
-    except ocr_service.ImageValidationError as exc:
-        raise _image_http_error(exc) from None
-
     gate = _acquire_gate()
     try:
+        try:
+            raw = image.file.read(settings.max_image_upload_bytes + 1)
+        finally:
+            try:
+                image.file.close()
+            except OSError:
+                pass
+
+        if not isinstance(raw, (bytes, bytearray)) or not raw:
+            raise HTTPException(status_code=422, detail=IMAGE_INVALID)
+        raw_bytes = bytes(raw)
+        if len(raw_bytes) > settings.max_image_upload_bytes:
+            raise HTTPException(status_code=413, detail=IMAGE_TOO_LARGE)
+
+        try:
+            ocr_service.validate_image_bytes(
+                raw_bytes,
+                max_bytes=settings.max_image_upload_bytes,
+            )
+        except ocr_service.ImageValidationError as exc:
+            raise _image_http_error(exc) from None
+
         try:
             extracted_text = ocr_service.extract_text(raw_bytes)
         except ocr_service.OcrError as exc:

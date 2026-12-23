@@ -7,16 +7,19 @@ OCR local real sobre una imagen sintética, también con el proveedor simulado.
 
 from __future__ import annotations
 
+import asyncio
 import io
 import random
+import threading
 import unittest
 from unittest.mock import patch
 
+import httpx
 from fastapi.testclient import TestClient
 from PIL import Image, ImageDraw, ImageFont
 
 from app.core import config as backend_config
-from app.core.protection import reset_protection_state
+from app.core.protection import get_concurrency_gate, reset_protection_state
 from app.main import app
 from app.schemas.analysis import ContentType
 from app.services import cohere_service, ocr_service
@@ -60,6 +63,13 @@ def make_image_bytes(
     return buffer.getvalue()
 
 
+def make_dimension_png(width: int, height: int) -> bytes:
+    image = Image.new("1", (width, height), 0)
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
 class ImageEndpointTests(unittest.TestCase):
     def setUp(self):
         reset_protection_state()
@@ -83,6 +93,17 @@ class ImageEndpointTests(unittest.TestCase):
         )
         self.mock_ocr_text = ocr_patcher.start()
         self.addCleanup(ocr_patcher.stop)
+
+    def use_settings(self, **overrides):
+        patcher = patch.object(
+            backend_config,
+            "get_settings",
+            return_value=make_settings(**overrides),
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        reset_protection_state()
+        self.addCleanup(reset_protection_state)
 
     def upload(self, data: bytes, *, filename: str = "captura.png", mime: str = "image/png"):
         return self.client.post(
@@ -296,6 +317,141 @@ class ImageEndpointTests(unittest.TestCase):
                 self.assertNotIn(marker, response.text)
                 self.assertIsInstance(response.json().get("detail"), str)
 
+    # TEST-31: validación/decodificación dentro del semáforo y liberación.
+    def test_test31_validation_runs_inside_concurrency_gate(self):
+        self.use_settings(max_concurrent_analyses=1, rate_limit_requests=1000)
+        gate = get_concurrency_gate(1)
+        self.assertTrue(gate.acquire(blocking=False))
+        try:
+            with patch.object(ocr_service, "validate_image_bytes") as mock_validate:
+                blocked = self.upload(make_image_bytes("PNG"))
+            self.assertEqual(blocked.status_code, 503)
+            self.assertIn("simultáneas", blocked.json()["detail"])
+            mock_validate.assert_not_called()
+            self.mock_ocr_text.assert_not_called()
+            self.mock_request.assert_not_called()
+        finally:
+            gate.release()
+
+        self.mock_ocr_text.return_value = "Texto OCR de prueba"
+        self.mock_request.return_value = make_result(ContentType.IMAGE)
+        allowed = self.upload(make_image_bytes("PNG"))
+        self.assertEqual(allowed.status_code, 200)
+        self.mock_request.assert_called_once()
+
+    def test_test31_validation_error_releases_concurrency_gate(self):
+        self.use_settings(max_concurrent_analyses=1, rate_limit_requests=1000)
+        marker = "DETALLE-INTERNO-VALIDACION"
+        with patch.object(
+            ocr_service,
+            "validate_image_bytes",
+            side_effect=ocr_service.InvalidImageError(marker),
+        ):
+            failed = self.upload(make_image_bytes("PNG"))
+
+        self.assertEqual(failed.status_code, 422)
+        self.assertNotIn(marker, failed.text)
+        self.assertIsInstance(failed.json().get("detail"), str)
+        self.mock_ocr_text.assert_not_called()
+        self.mock_request.assert_not_called()
+
+        gate = get_concurrency_gate(1)
+        self.assertTrue(gate.acquire(blocking=False))
+        gate.release()
+
+        self.mock_ocr_text.return_value = "Texto OCR de prueba"
+        self.mock_request.return_value = make_result(ContentType.IMAGE)
+        allowed = self.upload(make_image_bytes("PNG"))
+        self.assertEqual(allowed.status_code, 200)
+        self.mock_request.assert_called_once()
+
+    def test_test31_image_size_and_dimension_limits_are_enforced(self):
+        for width, height in ((8193, 1), (5000, 4000)):
+            with self.subTest(width=width, height=height):
+                with self.assertRaises(ocr_service.InvalidImageError):
+                    ocr_service.validate_image_bytes(
+                        make_dimension_png(width, height)
+                    )
+
+    # TEST-33: mismos criterios para /api/analyze/image y con barra final.
+    def test_test33_image_criteria_are_coherent_with_trailing_slash(self):
+        paths = (ENDPOINT, f"{ENDPOINT}/")
+        self.use_settings(
+            max_request_body_bytes=1024,
+            max_image_upload_bytes=2_000_000,
+        )
+        noise_png = make_image_bytes("PNG", noisy=True)
+        self.assertGreater(len(noise_png), 1024)
+        self.mock_request.return_value = make_result(ContentType.IMAGE)
+
+        for path in paths:
+            with self.subTest(case="valid_over_general_limit", path=path):
+                reset_protection_state()
+                self.mock_ocr_text.reset_mock()
+                self.mock_request.reset_mock()
+                response = self.client.post(
+                    path,
+                    files={"image": ("captura.png", noise_png, "image/png")},
+                    follow_redirects=True,
+                )
+                self.assertEqual(response.status_code, 200)
+                self.mock_ocr_text.assert_called_once_with(noise_png)
+                self.mock_request.assert_called_once()
+
+        self.use_settings(max_image_upload_bytes=1024)
+        just_over = b"\x89PNG\r\n\x1a\n" + b"0" * 1_500
+        for path in paths:
+            with self.subTest(case="over_image_limit", path=path):
+                reset_protection_state()
+                self.mock_ocr_text.reset_mock()
+                self.mock_request.reset_mock()
+                response = self.client.post(
+                    path,
+                    files={"image": ("captura.png", just_over, "image/png")},
+                    follow_redirects=True,
+                )
+                self.assertEqual(response.status_code, 413)
+                self.assertIn("tamaño máximo", response.json()["detail"])
+                self.mock_ocr_text.assert_not_called()
+                self.mock_request.assert_not_called()
+
+        self.use_settings(service_enabled=False)
+        png = make_image_bytes("PNG")
+        for path in paths:
+            with self.subTest(case="service_disabled", path=path):
+                reset_protection_state()
+                self.mock_ocr_text.reset_mock()
+                self.mock_request.reset_mock()
+                response = self.client.post(
+                    path,
+                    files={"image": ("captura.png", png, "image/png")},
+                    follow_redirects=True,
+                )
+                self.assertEqual(response.status_code, 503)
+                self.assertIn("desactivado", response.json()["detail"])
+                self.mock_ocr_text.assert_not_called()
+                self.mock_request.assert_not_called()
+
+        self.use_settings(rate_limit_requests=1, rate_limit_window_seconds=60)
+        self.mock_request.return_value = make_result(ContentType.IMAGE)
+        for path in paths:
+            with self.subTest(case="rate_limit", path=path):
+                reset_protection_state()
+                self.mock_request.reset_mock()
+                first = self.client.post(
+                    ENDPOINT,
+                    files={"image": ("captura.png", png, "image/png")},
+                    follow_redirects=True,
+                )
+                second = self.client.post(
+                    path,
+                    files={"image": ("captura.png", png, "image/png")},
+                    follow_redirects=True,
+                )
+                self.assertEqual(first.status_code, 200)
+                self.assertEqual(second.status_code, 429)
+                self.assertEqual(self.mock_request.call_count, 1)
+
     def test_service_disabled_returns_503_without_processing_image(self):
         settings_patcher = patch.object(
             backend_config,
@@ -351,6 +507,72 @@ class ImageOcrIntegrationTests(unittest.TestCase):
         sent_text = args[1].casefold()
         self.assertIn("urgente", sent_text)
         self.assertIn("cuenta", sent_text)
+
+
+class ImageEventLoopTests(unittest.IsolatedAsyncioTestCase):
+    """TEST-31: la validación/decodificación no bloquea el bucle de eventos."""
+
+    async def asyncSetUp(self):
+        reset_protection_state()
+
+    async def asyncTearDown(self):
+        reset_protection_state()
+
+    async def test_test31_image_validation_does_not_block_event_loop(self):
+        started = threading.Event()
+        release = threading.Event()
+
+        def blocking_validate(data, **kwargs):
+            started.set()
+            release.wait(timeout=10)
+            return "PNG"
+
+        with (
+            patch.object(
+                backend_config,
+                "get_settings",
+                return_value=make_settings(max_concurrent_analyses=1),
+            ),
+            patch.object(
+                ocr_service,
+                "validate_image_bytes",
+                side_effect=blocking_validate,
+            ),
+            patch.object(
+                ocr_service, "extract_text", return_value="Texto OCR de prueba"
+            ),
+            patch.object(
+                cohere_service,
+                "request_analysis",
+                return_value=make_result(ContentType.IMAGE),
+            ),
+        ):
+            transport = httpx.ASGITransport(app=app)
+            async with httpx.AsyncClient(
+                transport=transport, base_url="http://testserver"
+            ) as client:
+                image_task = asyncio.create_task(
+                    client.post(
+                        ENDPOINT,
+                        files={
+                            "image": (
+                                "captura.png",
+                                make_image_bytes("PNG"),
+                                "image/png",
+                            )
+                        },
+                    )
+                )
+                try:
+                    self.assertTrue(await asyncio.to_thread(started.wait, 5))
+                    health = await asyncio.wait_for(
+                        client.get("/api/health"), timeout=2
+                    )
+                    self.assertEqual(health.status_code, 200)
+                finally:
+                    release.set()
+                response = await asyncio.wait_for(image_task, timeout=10)
+                self.assertEqual(response.status_code, 200)
 
 
 if __name__ == "__main__":
