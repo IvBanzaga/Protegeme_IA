@@ -22,7 +22,11 @@ from starlette.formparsers import MultiPartParser
 
 from app.core import config as backend_config
 from app.core.guard import RequestGuardMiddleware
-from app.core.protection import get_concurrency_gate, reset_protection_state
+from app.core.protection import (
+    get_analysis_concurrency_gate,
+    get_image_concurrency_gate,
+    reset_protection_state,
+)
 from app.main import app
 from app.schemas.analysis import ContentType
 from app.services import cohere_service, ocr_service
@@ -323,7 +327,7 @@ class ImageEndpointTests(unittest.TestCase):
     # TEST-31: validación/decodificación dentro del semáforo y liberación.
     def test_test31_validation_runs_inside_concurrency_gate(self):
         self.use_settings(max_concurrent_analyses=1, rate_limit_requests=1000)
-        gate = get_concurrency_gate(1)
+        gate = get_image_concurrency_gate(1)
         self.assertTrue(gate.acquire(blocking=False))
         try:
             with patch.object(ocr_service, "validate_image_bytes") as mock_validate:
@@ -358,7 +362,7 @@ class ImageEndpointTests(unittest.TestCase):
         self.mock_ocr_text.assert_not_called()
         self.mock_request.assert_not_called()
 
-        gate = get_concurrency_gate(1)
+        gate = get_image_concurrency_gate(1)
         self.assertTrue(gate.acquire(blocking=False))
         gate.release()
 
@@ -380,7 +384,7 @@ class ImageEndpointTests(unittest.TestCase):
     # evita cuando el cupo está ocupado.
     def test_test31_multipart_parse_waits_for_concurrency_gate(self):
         self.use_settings(max_concurrent_analyses=1, rate_limit_requests=1000)
-        gate = get_concurrency_gate(1)
+        gate = get_image_concurrency_gate(1)
         self.assertTrue(gate.acquire(blocking=False))
         original_parse = MultiPartParser.parse
         parse_calls = {"count": 0}
@@ -494,7 +498,7 @@ class ImageEndpointTests(unittest.TestCase):
         self.mock_ocr_text.assert_not_called()
         self.mock_request.assert_not_called()
 
-        gate = get_concurrency_gate(1)
+        gate = get_image_concurrency_gate(1)
         self.assertTrue(gate.acquire(blocking=False))
         gate.release()
 
@@ -531,7 +535,7 @@ class ImageEndpointTests(unittest.TestCase):
 
         self.mock_request.side_effect = None
         self.mock_request.return_value = make_result(ContentType.IMAGE)
-        gate = get_concurrency_gate(1)
+        gate = get_image_concurrency_gate(1)
         self.assertTrue(gate.acquire(blocking=False))
         gate.release()
         allowed = self.upload(make_image_bytes("PNG"))
@@ -566,62 +570,61 @@ class ImageEndpointTests(unittest.TestCase):
                 await middleware(scope, receive, send)
 
         asyncio.run(scenario())
-        gate = get_concurrency_gate(1)
+        gate = get_image_concurrency_gate(1)
         self.assertTrue(gate.acquire(blocking=False))
         gate.release()
         self.addCleanup(reset_protection_state)
 
-    # TEST-35 (H-11): la variante con barra final consume un único cupo.
-    def test_test35_trailing_slash_first_request_consumes_single_slot(self):
-        self.use_settings(rate_limit_requests=1, rate_limit_window_seconds=60)
-        self.mock_request.return_value = make_result(ContentType.IMAGE)
-        png = make_image_bytes("PNG")
-
-        first = self.client.post(
-            f"{ENDPOINT}/",
-            files={"image": ("captura.png", png, "image/png")},
-            follow_redirects=True,
+    # TEST-35 (H-11/R-33): las variantes con una, dos o tres barras finales,
+    # codificadas y combinadas consumen un único cupo y no redirigen.
+    def test_test35_trailing_slash_variants_use_single_slot(self):
+        variants = (
+            "/",
+            "//",
+            "///",
+            "%2F",
+            "%2f",
+            "%2F%2F",
+            "/%2F",
+            "%2F/",
+            "//?origen=prueba",
+            "%2F%2F?origen=prueba",
         )
-        second = self.client.post(
-            ENDPOINT,
-            files={"image": ("captura.png", png, "image/png")},
-            follow_redirects=True,
-        )
+        for variant in variants:
+            with self.subTest(variant=variant):
+                reset_protection_state()
+                self.use_settings(
+                    rate_limit_requests=1,
+                    rate_limit_window_seconds=60,
+                )
+                self.mock_request.reset_mock()
+                self.mock_request.return_value = make_result(ContentType.IMAGE)
+                png = make_image_bytes("PNG")
 
-        self.assertEqual(first.status_code, 200)
-        self.assertEqual(first.history, [])
-        self.assertEqual(second.status_code, 429)
-        self.assertEqual(self.mock_request.call_count, 1)
+                first = self.client.post(
+                    f"{ENDPOINT}{variant}",
+                    files={"image": ("captura.png", png, "image/png")},
+                    follow_redirects=True,
+                )
+                second = self.client.post(
+                    ENDPOINT,
+                    files={"image": ("captura.png", png, "image/png")},
+                    follow_redirects=True,
+                )
 
-    def test_test35_encoded_trailing_slash_uses_single_slot(self):
-        self.use_settings(rate_limit_requests=1, rate_limit_window_seconds=60)
-        self.mock_request.return_value = make_result(ContentType.IMAGE)
-        png = make_image_bytes("PNG")
-
-        first = self.client.post(
-            f"{ENDPOINT}%2F",
-            files={"image": ("captura.png", png, "image/png")},
-            follow_redirects=True,
-        )
-        second = self.client.post(
-            ENDPOINT,
-            files={"image": ("captura.png", png, "image/png")},
-            follow_redirects=True,
-        )
-
-        self.assertEqual(first.status_code, 200)
-        self.assertEqual(first.history, [])
-        self.assertEqual(second.status_code, 429)
-        self.assertEqual(self.mock_request.call_count, 1)
+                self.assertEqual(first.status_code, 200)
+                self.assertEqual(first.history, [])
+                self.assertEqual(second.status_code, 429)
+                self.assertEqual(self.mock_request.call_count, 1)
 
     def test_test35_image_route_variants_do_not_bypass_controls(self):
         self.use_settings(rate_limit_requests=1000)
         png = make_image_bytes("PNG")
         for variant in (
             "/api/analyze//image",
-            f"{ENDPOINT}//",
             f"{ENDPOINT}/extra/",
             "/api/analyze/image//extra",
+            "/api/analyze/image%2Fextra",
         ):
             with self.subTest(variant=variant):
                 response = self.client.post(
@@ -629,14 +632,18 @@ class ImageEndpointTests(unittest.TestCase):
                     files={"image": ("captura.png", png, "image/png")},
                     follow_redirects=False,
                 )
-                expected = 307 if variant == f"{ENDPOINT}//" else 404
-                self.assertEqual(response.status_code, expected)
+                self.assertEqual(response.status_code, 404)
         self.mock_ocr_text.assert_not_called()
         self.mock_request.assert_not_called()
 
     # TEST-33: mismos criterios para /api/analyze/image y con barra final.
     def test_test33_image_criteria_are_coherent_with_trailing_slash(self):
-        paths = (ENDPOINT, f"{ENDPOINT}/")
+        paths = (
+            ENDPOINT,
+            f"{ENDPOINT}/",
+            f"{ENDPOINT}//",
+            f"{ENDPOINT}%2F%2F",
+        )
         self.use_settings(
             max_request_body_bytes=1024,
             max_image_upload_bytes=2_000_000,
@@ -729,6 +736,195 @@ class ImageEndpointTests(unittest.TestCase):
         self.assertIn("desactivado", response.json()["detail"])
         self.mock_ocr_text.assert_not_called()
         self.mock_request.assert_not_called()
+
+    # R-34: una imagen lenta que ocupa su cupo no bloquea el análisis JSON ni
+    # /api/health, y el cupo de imagen sigue limitando las subidas.
+    def test_r34_slow_image_does_not_block_json_analysis(self):
+        self.use_settings(max_concurrent_analyses=1, rate_limit_requests=1000)
+        self.mock_request.return_value = make_result(ContentType.MESSAGE)
+        png = make_image_bytes("PNG")
+        started = threading.Event()
+        release = threading.Event()
+        original_validate = ocr_service.validate_image_bytes
+        state = {"validate": 0}
+        lock = threading.Lock()
+
+        def blocking_validate(data, **kwargs):
+            with lock:
+                state["validate"] += 1
+            started.set()
+            release.wait(timeout=10)
+            return original_validate(data, **kwargs)
+
+        def send_image():
+            return TestClient(app).post(
+                ENDPOINT,
+                files={"image": ("captura.png", png, "image/png")},
+            )
+
+        with patch.object(
+            ocr_service,
+            "validate_image_bytes",
+            side_effect=blocking_validate,
+        ):
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                image_future = pool.submit(send_image)
+                try:
+                    self.assertTrue(started.wait(5))
+                    health = self.client.get("/api/health")
+                    self.assertEqual(health.status_code, 200)
+                    message = self.client.post(
+                        "/api/analyze/message",
+                        json={"text": "Mensaje durante una imagen lenta"},
+                    )
+                    self.assertEqual(message.status_code, 200)
+                    second_image = self.upload(png)
+                    self.assertEqual(second_image.status_code, 503)
+                    self.assertIn("simultáneas", second_image.json()["detail"])
+                    self.assertEqual(self.mock_request.call_count, 1)
+                    with lock:
+                        self.assertEqual(state["validate"], 1)
+                finally:
+                    release.set()
+                first_image = image_future.result(timeout=10)
+
+        self.assertEqual(first_image.status_code, 200)
+        self.assertEqual(self.mock_request.call_count, 2)
+        gate = get_image_concurrency_gate(1)
+        self.assertTrue(gate.acquire(blocking=False))
+        gate.release()
+
+    # R-34: el cupo JSON ocupado no impide procesar una imagen válida.
+    def test_r34_occupied_json_gate_does_not_block_image_analysis(self):
+        self.use_settings(max_concurrent_analyses=1, rate_limit_requests=1000)
+        self.mock_request.return_value = make_result(ContentType.IMAGE)
+        gate = get_analysis_concurrency_gate(1)
+        self.assertTrue(gate.acquire(blocking=False))
+        try:
+            message = self.client.post(
+                "/api/analyze/message",
+                json={"text": "Mensaje bloqueado por cupo JSON"},
+            )
+            self.assertEqual(message.status_code, 503)
+            image = self.upload(make_image_bytes("PNG"))
+            self.assertEqual(image.status_code, 200)
+            health = self.client.get("/api/health")
+            self.assertEqual(health.status_code, 200)
+            self.assertEqual(self.mock_request.call_count, 1)
+        finally:
+            gate.release()
+
+
+class ImageGateReleaseTests(unittest.TestCase):
+    """R-34: liberación del cupo de imagen ante cancelación y desconexión."""
+
+    def setUp(self):
+        reset_protection_state()
+        self.addCleanup(reset_protection_state)
+        self.settings = make_settings(max_concurrent_analyses=1)
+
+    @staticmethod
+    def _scope():
+        return {
+            "type": "http",
+            "method": "POST",
+            "path": ENDPOINT,
+            "headers": [],
+            "client": ("127.0.0.1", 12345),
+        }
+
+    def _assert_image_gate_free(self):
+        gate = get_image_concurrency_gate(1)
+        self.assertTrue(gate.acquire(blocking=False))
+        gate.release()
+
+    def test_r34_image_gate_released_on_disconnect_while_reading_body(self):
+        app_called = {"value": False}
+
+        async def scenario():
+            async def app(scope, receive, send):
+                app_called["value"] = True
+
+            async def receive():
+                return {"type": "http.disconnect"}
+
+            async def send(message):
+                return None
+
+            middleware = RequestGuardMiddleware(
+                app, settings_getter=lambda: self.settings
+            )
+            await middleware(self._scope(), receive, send)
+
+        asyncio.run(scenario())
+        self.assertFalse(app_called["value"])
+        self._assert_image_gate_free()
+
+    def test_r34_image_gate_released_on_cancellation_while_reading_body(self):
+        async def scenario():
+            entered = asyncio.Event()
+            never = asyncio.Event()
+
+            async def receive():
+                entered.set()
+                await never.wait()
+
+            async def send(message):
+                return None
+
+            async def app(scope, receive, send):
+                raise AssertionError("La app no debe ejecutarse")
+
+            middleware = RequestGuardMiddleware(
+                app, settings_getter=lambda: self.settings
+            )
+            task = asyncio.create_task(
+                middleware(self._scope(), receive, send)
+            )
+            await asyncio.wait_for(entered.wait(), timeout=2)
+            task.cancel()
+            with self.assertRaises(asyncio.CancelledError):
+                await task
+
+        asyncio.run(scenario())
+        self._assert_image_gate_free()
+
+    def test_r34_image_gate_released_on_cancellation_during_app(self):
+        async def scenario():
+            entered = asyncio.Event()
+            never = asyncio.Event()
+            delivered = {"body": False}
+
+            async def receive():
+                if not delivered["body"]:
+                    delivered["body"] = True
+                    return {
+                        "type": "http.request",
+                        "body": b"cuerpo",
+                        "more_body": False,
+                    }
+                await never.wait()
+
+            async def send(message):
+                return None
+
+            async def app(scope, receive, send):
+                entered.set()
+                await never.wait()
+
+            middleware = RequestGuardMiddleware(
+                app, settings_getter=lambda: self.settings
+            )
+            task = asyncio.create_task(
+                middleware(self._scope(), receive, send)
+            )
+            await asyncio.wait_for(entered.wait(), timeout=2)
+            task.cancel()
+            with self.assertRaises(asyncio.CancelledError):
+                await task
+
+        asyncio.run(scenario())
+        self._assert_image_gate_free()
 
 
 class ImageOcrIntegrationTests(unittest.TestCase):

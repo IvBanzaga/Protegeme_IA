@@ -2,13 +2,20 @@
 
 Incluye:
 - Limitación de frecuencia por cliente (ventana deslizante) para H-01.
-- Cota de llamadas simultáneas al proveedor para H-05.
+- Cotas de concurrencia separadas para el análisis JSON/proveedor y para la
+  subida/OCR de imagen (R-34), de modo que una subida lenta no bloquee los
+  análisis JSON.
 - Resolución de la IP del cliente sin confiar por defecto en cabeceras de proxy.
 
 Los almacenes son en memoria y por proceso. No guardan el texto analizado ni
 ningún dato personal salvo la clave de cliente (IP) y marcas temporales
 monótonas necesarias para contar peticiones. Su alcance ante múltiples
 procesos o instancias se documenta en el informe de remediación.
+
+Cada ámbito de concurrencia (análisis JSON y subida/OCR de imagen) tiene su
+propia cota igual a ``max_concurrent_analyses``. La concurrencia agregada
+queda acotada a 2 × ese valor (no crece sin límite) y una subida lenta de
+imagen no agota el cupo de los análisis JSON (R-34).
 """
 
 from __future__ import annotations
@@ -83,7 +90,7 @@ _limiters_lock = threading.Lock()
 _limiters: dict[tuple[int, int, int], SlidingWindowRateLimiter] = {}
 
 _gates_lock = threading.Lock()
-_gates: dict[int, threading.BoundedSemaphore] = {}
+_gates: dict[tuple[str, int], threading.BoundedSemaphore] = {}
 
 
 def get_rate_limiter(settings: Settings) -> SlidingWindowRateLimiter:
@@ -101,14 +108,40 @@ def get_rate_limiter(settings: Settings) -> SlidingWindowRateLimiter:
         return limiter
 
 
-def get_concurrency_gate(limit: int) -> threading.BoundedSemaphore:
-    """Devuelve el semáforo que acota las llamadas simultáneas al proveedor."""
+def _get_concurrency_gate(
+    limit: int,
+    scope: str,
+) -> threading.BoundedSemaphore:
+    """Devuelve el semáforo de un ámbito y límite concretos."""
+    key = (scope, limit)
     with _gates_lock:
-        gate = _gates.get(limit)
+        gate = _gates.get(key)
         if gate is None:
             gate = threading.BoundedSemaphore(limit)
-            _gates[limit] = gate
+            _gates[key] = gate
         return gate
+
+
+def get_concurrency_gate(
+    limit: int,
+    scope: str = "analysis",
+) -> threading.BoundedSemaphore:
+    """Devuelve un semáforo por ámbito; el ámbito por defecto es análisis JSON.
+
+    Se conserva como punto de acceso genérico; el middleware y los endpoints
+    usan los ayudantes explícitos para no compartir cupo entre imagen y JSON.
+    """
+    return _get_concurrency_gate(limit, scope)
+
+
+def get_analysis_concurrency_gate(limit: int) -> threading.BoundedSemaphore:
+    """Cupo de análisis JSON y llamadas al proveedor desde esos análisis."""
+    return _get_concurrency_gate(limit, "analysis")
+
+
+def get_image_concurrency_gate(limit: int) -> threading.BoundedSemaphore:
+    """Cupo de subida, parseo, validación y OCR de imágenes (R-34)."""
+    return _get_concurrency_gate(limit, "image")
 
 
 def reset_protection_state() -> None:

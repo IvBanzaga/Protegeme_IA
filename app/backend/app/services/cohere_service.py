@@ -224,7 +224,8 @@ def _extract_text(payload: dict[str, Any]) -> str:
 # todos a entidades HTML; así las variantes de la etiqueta con atributos,
 # barras simples o dobles, espacios, mayúsculas o caracteres invisibles quedan
 # neutralizadas sin introducir delimitadores nuevos. El conjunto es explícito
-# y finito; los signos no listados no se transforman (ver riesgo residual).
+# y finito (27 pares / 54 signos en esta ronda); los signos no listados no se
+# transforman (ver riesgo residual).
 _ANGLE_BRACKET_TABLE = str.maketrans(
     {
         # ASCII
@@ -266,6 +267,27 @@ _ANGLE_BRACKET_TABLE = str.maketrans(
         "⦒": "&gt;",
         "⧼": "&lt;",
         "⧽": "&gt;",
+        # Pares adicionales O-15 solicitados por la cuarta auditoría
+        "⟦": "&lt;",
+        "⟧": "&gt;",
+        "⦅": "&lt;",
+        "⦆": "&gt;",
+        "⦇": "&lt;",
+        "⦈": "&gt;",
+        "⦉": "&lt;",
+        "⦊": "&gt;",
+        "⦕": "&lt;",
+        "⦖": "&gt;",
+        "⸢": "&lt;",
+        "⸣": "&gt;",
+        "⁅": "&lt;",
+        "⁆": "&gt;",
+        "⌜": "&lt;",
+        "⌝": "&gt;",
+        "⌞": "&lt;",
+        "⌟": "&gt;",
+        "⟬": "&lt;",
+        "⟭": "&gt;",
     }
 )
 
@@ -273,9 +295,10 @@ _ANGLE_BRACKET_TABLE = str.maketrans(
 def _escape_untrusted_tags(text: str) -> str:
     """Neutraliza cualquier intento de etiqueta delimitadora en el contenido.
 
-    Escapa los signos angulares ASCII y el conjunto explícito de signos
-    angulares Unicode equivalentes (ancho completo, formas pequeñas/verticales,
-    matemáticos, CJK, comillas y ornamentos). El delimitador real sólo existe
+    Escapa los signos angulares ASCII y el conjunto explícito y finito de
+    signos angulares Unicode equivalentes (ancho completo, formas
+    pequeñas/verticales, matemáticos, CJK, comillas, ornamentos y corchetes
+    Unicode adicionales como los pares O-15). El delimitador real sólo existe
     fuera del bloque que construye el backend; dentro del contenido no debe
     quedar ninguno de esos caracteres que el modelo pueda interpretar como
     apertura o cierre, aunque la etiqueta incluya atributos, barras simples o

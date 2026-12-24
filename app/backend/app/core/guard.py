@@ -1,19 +1,21 @@
 """Middleware ASGI de protección temprana para el backend de ProtegeMe AI.
 
 Atiende, antes de llegar al endpoint de análisis:
-1. Canonicalización del alias con una única barra final de las rutas de
-   análisis conocidas (H-11): se resuelve antes del limitador para que una
-   petición lógica no consuma dos cupos de frecuencia ni provoque un 429 tras
-   la redirección 307. No se normaliza ninguna otra variante de ruta.
+1. Canonicalización de alias de las rutas de análisis conocidas con una o más
+   barras finales, incluidas sus formas codificadas (H-11/R-33): se resuelve
+   antes del limitador para que una petición lógica no consuma dos cupos de
+   frecuencia ni provoque un 429 tras una redirección 307. No se normaliza
+   ninguna otra variante de ruta.
 2. Límite de tamaño declarado (``Content-Length``) sin leer el cuerpo (H-04/O-11).
 3. Interruptor de servicio (H-02): con SERVICE_ENABLED=false responde 503
    estático y no invoca el proveedor.
 4. Límite de frecuencia por cliente (H-01): responde 429 estático y no invoca
    el proveedor.
 5. Cupo de concurrencia para la subida de imagen antes de leer el cuerpo y de
-   que FastAPI/Starlette parsee el multipart (H-10/R-27): si no hay cupo
-   responde 503 estático sin parsear el formulario; el cupo se mantiene durante
-   la petición y se libera siempre en ``finally``.
+   que FastAPI/Starlette parsee el multipart (H-10/R-27/R-34): si no hay cupo
+   responde 503 estático sin parsear el formulario; el cupo es independiente
+   del de los análisis JSON, se mantiene durante la petición y se libera
+   siempre en ``finally``.
 6. Lectura acotada del cuerpo (``Content-Length`` ausente/incorrecto o
    ``chunked``): al superar el límite responde 413 estático sin entregar la
    petición al endpoint (H-04/H-09).
@@ -37,7 +39,7 @@ from app.core.config import Settings
 from app.core.protection import (
     IMAGE_GATE_HELD_STATE_KEY,
     MESSAGE_CONCURRENCY_LIMIT,
-    get_concurrency_gate,
+    get_image_concurrency_gate,
     get_rate_limiter,
     resolve_client_ip,
 )
@@ -65,14 +67,15 @@ _ANALYZE_ENDPOINT_PATHS = frozenset(
         "/api/analyze/image",
     }
 )
-# H-11: solo el alias exacto con un único carácter de barra final de una ruta
-# registrada se resuelve a su ruta canónica (incluye el caso que Starlette
-# redirigiría con 307). El resto de variantes (barras repetidas, barras
-# internas dobles, otros segmentos) sigue el enrutado normal.
+# H-11/R-33: solo el alias exacto de una ruta registrada seguido de una o más
+# barras finales se resuelve a su ruta canónica (incluye el caso que Starlette
+# redirigiría con 307 y las variantes codificadas que ASGI entrega ya
+# decodificadas). El resto de variantes (barras internas dobles, segmentos
+# adicionales, rutas ajenas) sigue el enrutado normal.
 def _canonical_analyze_path(path: str) -> str | None:
     if not path.endswith("/"):
         return None
-    candidate = path[:-1]
+    candidate = path.rstrip("/")
     if candidate in _ANALYZE_ENDPOINT_PATHS:
         return candidate
     return None
@@ -175,11 +178,11 @@ class RequestGuardMiddleware:
         method = str(scope.get("method", "")).upper()
         path = str(scope.get("path", ""))
 
-        # H-11: resuelve los alias con barras finales de las rutas de análisis
-        # antes de cualquier control. Así la petición lógica se atiende
-        # directamente (sin 307 que vuelva a atravesar el middleware y consuma
-        # otro cupo), manteniendo los mismos controles y el mismo endpoint que
-        # la ruta canónica.
+        # H-11/R-33: resuelve los alias con barras finales (repetidas o
+        # codificadas) de las rutas de análisis antes de cualquier control.
+        # Así la petición lógica se atiende directamente (sin 307 que vuelva a
+        # atravesar el middleware y consuma otro cupo), manteniendo los mismos
+        # controles, método, query, cuerpo y endpoint que la ruta canónica.
         canonical_path = _canonical_analyze_path(path)
         if canonical_path is not None:
             scope = dict(scope)
@@ -223,13 +226,14 @@ class RequestGuardMiddleware:
                 )
                 return
 
-        # H-10: el cupo de concurrencia de la imagen se adquiere antes de leer
-        # el cuerpo y de que FastAPI/Starlette parsee el multipart. Se libera
-        # siempre al terminar la petición, también ante errores de lectura,
-        # parseo, validación, OCR o proveedor.
+        # H-10/R-34: el cupo de concurrencia de la imagen (independiente del de
+        # análisis JSON) se adquiere antes de leer el cuerpo y de que
+        # FastAPI/Starlette parsee el multipart. Se libera siempre al terminar
+        # la petición, también ante errores de lectura, parseo, validación,
+        # OCR, proveedor, cancelación o desconexión.
         image_gate = None
         if method == "POST" and path == _IMAGE_ENDPOINT_PATH:
-            gate = get_concurrency_gate(settings.max_concurrent_analyses)
+            gate = get_image_concurrency_gate(settings.max_concurrent_analyses)
             if not gate.acquire(blocking=False):
                 await _send_json(send, 503, MESSAGE_CONCURRENCY_LIMIT)
                 return

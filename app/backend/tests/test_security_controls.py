@@ -462,56 +462,162 @@ class GuardOrderingTests(unittest.TestCase):
 
 
 class RateLimitTrailingSlashTests(unittest.TestCase):
-    """TEST-35 (H-11): la variante con barra final consume un solo cupo."""
+    """TEST-35 (H-11/R-33): alias con barras finales consumen un solo cupo."""
+
+    ROUTES = (
+        ("/api/analyze/message", {"text": "Mensaje de prueba"}, "message"),
+        ("/api/analyze/email", {"body": "Cuerpo de prueba"}, "email"),
+        ("/api/analyze/url", {"url": "https://example.com/aviso"}, "url"),
+    )
+    TRAILING_VARIANTS = (
+        "/",
+        "//",
+        "///",
+        "%2F",
+        "%2f",
+        "%2F%2F",
+        "/%2F",
+        "%2F/",
+    )
 
     def setUp(self):
         reset_protection_state()
         self.addCleanup(reset_protection_state)
         self.client = TestClient(app)
 
-    def test_test35_trailing_slash_on_all_json_routes_uses_single_slot(self):
-        cases = (
-            ("/api/analyze/message", {"text": "Mensaje de prueba"}, "message"),
-            ("/api/analyze/email", {"body": "Cuerpo de prueba"}, "email"),
-            (
-                "/api/analyze/url",
-                {"url": "https://example.com/aviso"},
-                "url",
-            ),
-        )
-        for route, payload, content_type in cases:
-            with self.subTest(route=route):
-                reset_protection_state()
-                with (
-                    patch.object(
-                        backend_config,
-                        "get_settings",
-                        return_value=make_settings(
-                            rate_limit_requests=1,
-                            rate_limit_window_seconds=60,
+    def test_test35_trailing_variants_all_routes_use_single_slot(self):
+        # Una, dos y tres barras; formas codificadas y combinaciones.
+        for route, payload, content_type in self.ROUTES:
+            for variant in self.TRAILING_VARIANTS:
+                with self.subTest(route=route, variant=variant):
+                    reset_protection_state()
+                    with (
+                        patch.object(
+                            backend_config,
+                            "get_settings",
+                            return_value=make_settings(
+                                rate_limit_requests=1,
+                                rate_limit_window_seconds=60,
+                            ),
                         ),
-                    ),
-                    patch.object(
-                        cs,
-                        "request_analysis",
-                        return_value=make_result(content_type=content_type),
-                    ) as mock_request,
-                ):
-                    first = self.client.post(
-                        f"{route}/",
-                        json=payload,
-                        follow_redirects=True,
-                    )
-                    second = self.client.post(
-                        route,
-                        json=payload,
-                        follow_redirects=True,
-                    )
+                        patch.object(
+                            cs,
+                            "request_analysis",
+                            return_value=make_result(content_type=content_type),
+                        ) as mock_request,
+                    ):
+                        first = self.client.post(
+                            f"{route}{variant}",
+                            json=payload,
+                            follow_redirects=True,
+                        )
+                        second = self.client.post(
+                            route,
+                            json=payload,
+                            follow_redirects=True,
+                        )
 
-                self.assertEqual(first.status_code, 200)
-                self.assertEqual(first.history, [])
-                self.assertEqual(second.status_code, 429)
-                self.assertEqual(mock_request.call_count, 1)
+                    self.assertEqual(first.status_code, 200)
+                    self.assertEqual(first.history, [])
+                    self.assertEqual(second.status_code, 429)
+                    self.assertEqual(mock_request.call_count, 1)
+
+    def test_test35_query_string_alias_uses_single_slot_without_redirect(self):
+        for route, payload, content_type in self.ROUTES:
+            for variant in ("//?origen=prueba", "%2F%2F?origen=prueba"):
+                with self.subTest(route=route, variant=variant):
+                    reset_protection_state()
+                    with (
+                        patch.object(
+                            backend_config,
+                            "get_settings",
+                            return_value=make_settings(
+                                rate_limit_requests=1,
+                                rate_limit_window_seconds=60,
+                            ),
+                        ),
+                        patch.object(
+                            cs,
+                            "request_analysis",
+                            return_value=make_result(content_type=content_type),
+                        ) as mock_request,
+                    ):
+                        first = self.client.post(
+                            f"{route}{variant}",
+                            json=payload,
+                            follow_redirects=True,
+                        )
+                        second = self.client.post(
+                            route,
+                            json=payload,
+                            follow_redirects=True,
+                        )
+
+                    self.assertEqual(first.status_code, 200)
+                    self.assertEqual(first.history, [])
+                    self.assertEqual(second.status_code, 429)
+                    self.assertEqual(mock_request.call_count, 1)
+
+    def test_test35_canonicalization_preserves_query_method_and_body(self):
+        settings = make_settings(
+            rate_limit_requests=100,
+            max_request_body_bytes=1024,
+        )
+        reset_protection_state()
+
+        async def scenario():
+            captured = {}
+            messages = []
+
+            async def receive():
+                return {
+                    "type": "http.request",
+                    "body": b'{"text":"hola"}',
+                    "more_body": False,
+                }
+
+            async def send(message):
+                messages.append(message)
+
+            async def app(scope, receive, send):
+                request_message = await receive()
+                captured["path"] = scope["path"]
+                captured["query_string"] = scope["query_string"]
+                captured["method"] = scope["method"]
+                captured["body"] = request_message.get("body")
+                await send(
+                    {"type": "http.response.start", "status": 200, "headers": []}
+                )
+                await send(
+                    {"type": "http.response.body", "body": b"ok", "more_body": False}
+                )
+
+            middleware = RequestGuardMiddleware(
+                app, settings_getter=lambda: settings
+            )
+            scope = {
+                "type": "http",
+                "method": "POST",
+                "path": "/api/analyze/message//",
+                "raw_path": b"/api/analyze/message//",
+                "query_string": b"origen=prueba&x=1",
+                "headers": [],
+                "client": ("127.0.0.1", 12345),
+            }
+            await middleware(scope, receive, send)
+            return captured, messages
+
+        captured, messages = asyncio.run(scenario())
+        start = next(
+            message
+            for message in messages
+            if message.get("type") == "http.response.start"
+        )
+        self.assertEqual(start["status"], 200)
+        self.assertEqual(captured["path"], "/api/analyze/message")
+        self.assertEqual(captured["query_string"], b"origen=prueba&x=1")
+        self.assertEqual(captured["method"], "POST")
+        self.assertEqual(captured["body"], b'{"text":"hola"}')
 
     def test_test35_canonical_route_first_consumes_one_shared_slot(self):
         with (
@@ -535,7 +641,7 @@ class RateLimitTrailingSlashTests(unittest.TestCase):
                 follow_redirects=False,
             )
             second = self.client.post(
-                f"{ENDPOINT}/",
+                f"{ENDPOINT}//",
                 json={"text": "Segunda petición"},
                 follow_redirects=True,
             )
@@ -545,7 +651,44 @@ class RateLimitTrailingSlashTests(unittest.TestCase):
         self.assertEqual(second.status_code, 429)
         self.assertEqual(mock_request.call_count, 1)
 
-    def test_test35_route_normalization_does_not_accept_other_variants(self):
+    def test_test35_repeated_slashes_service_disabled_returns_503(self):
+        for route, payload, _ in self.ROUTES:
+            for variant in ("//", "///", "%2F%2F"):
+                with self.subTest(route=route, variant=variant):
+                    reset_protection_state()
+                    with (
+                        patch.object(
+                            backend_config,
+                            "get_settings",
+                            return_value=make_settings(service_enabled=False),
+                        ),
+                        patch.object(
+                            cs,
+                            "request_analysis",
+                            return_value=make_result(),
+                        ) as mock_request,
+                    ):
+                        response = self.client.post(
+                            f"{route}{variant}",
+                            json=payload,
+                            follow_redirects=True,
+                        )
+
+                    self.assertEqual(response.status_code, 503)
+                    self.assertEqual(response.history, [])
+                    self.assertIn("desactivado", response.json()["detail"])
+                    mock_request.assert_not_called()
+
+    def test_test35_non_exact_or_malformed_variants_are_rejected(self):
+        variants = (
+            "/api/analyze//message",
+            "/api/analyze/message/extra/",
+            "/api/analyze/message//extra",
+            "/api/analyze/message%2Fextra",
+            "/api/analyze/message%2F/extra",
+            "/api/analyze/unknown//",
+            "/api/otro/message//",
+        )
         with (
             patch.object(
                 backend_config,
@@ -558,39 +701,23 @@ class RateLimitTrailingSlashTests(unittest.TestCase):
                 return_value=make_result(),
             ) as mock_request,
         ):
-            for variant in (
-                "/api/analyze//message",
-                "/api/analyze/message//",
-                "/api/analyze/message/extra/",
-                "/api/analyze/message//extra",
-            ):
+            for variant in variants:
                 with self.subTest(variant=variant):
                     response = self.client.post(
                         variant,
                         json={"text": "Mensaje"},
                         follow_redirects=False,
                     )
-                    expected = 307 if variant == "/api/analyze/message//" else 404
-                    self.assertEqual(response.status_code, expected)
+                    self.assertEqual(response.status_code, 404)
             mock_request.assert_not_called()
 
-            canonical = self.client.post(
-                ENDPOINT,
-                json={"text": "Mensaje válido"},
-                follow_redirects=False,
-            )
-            self.assertEqual(canonical.status_code, 200)
-            mock_request.assert_called_once()
-
-    def test_test35_encoded_trailing_slash_consumes_single_slot(self):
+    def test_test35_non_post_methods_are_not_treated_as_post(self):
+        methods = ("GET", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD")
         with (
             patch.object(
                 backend_config,
                 "get_settings",
-                return_value=make_settings(
-                    rate_limit_requests=1,
-                    rate_limit_window_seconds=60,
-                ),
+                return_value=make_settings(rate_limit_requests=1000),
             ),
             patch.object(
                 cs,
@@ -598,44 +725,16 @@ class RateLimitTrailingSlashTests(unittest.TestCase):
                 return_value=make_result(),
             ) as mock_request,
         ):
-            first = self.client.post(
-                f"{ENDPOINT}%2F",
-                json={"text": "Mensaje codificado"},
-                follow_redirects=True,
-            )
-            second = self.client.post(
-                ENDPOINT,
-                json={"text": "Otro mensaje"},
-                follow_redirects=True,
-            )
-
-        self.assertEqual(first.status_code, 200)
-        self.assertEqual(first.history, [])
-        self.assertEqual(second.status_code, 429)
-        self.assertEqual(mock_request.call_count, 1)
-
-    def test_test35_trailing_alias_preserves_service_disabled_control(self):
-        with (
-            patch.object(
-                backend_config,
-                "get_settings",
-                return_value=make_settings(service_enabled=False),
-            ),
-            patch.object(
-                cs,
-                "request_analysis",
-                return_value=make_result(),
-            ) as mock_request,
-        ):
-            response = self.client.post(
-                f"{ENDPOINT}/",
-                json={"text": "Mensaje"},
-                follow_redirects=True,
-            )
-
-        self.assertEqual(response.status_code, 503)
-        self.assertIn("desactivado", response.json()["detail"])
-        mock_request.assert_not_called()
+            for method in methods:
+                with self.subTest(method=method):
+                    response = self.client.request(
+                        method,
+                        f"{ENDPOINT}//",
+                        follow_redirects=True,
+                    )
+                    self.assertEqual(response.status_code, 405)
+                    self.assertEqual(response.history, [])
+            mock_request.assert_not_called()
 
 
 class OpenApiDocsTests(unittest.TestCase):
@@ -718,6 +817,27 @@ class DelimiterNeutralizationTests(unittest.TestCase):
         "⦒",
         "⧼",
         "⧽",
+        # O-15: pares Unicode adicionales solicitados por la cuarta auditoría.
+        "⟦",
+        "⟧",
+        "⦅",
+        "⦆",
+        "⦇",
+        "⦈",
+        "⦉",
+        "⦊",
+        "⦕",
+        "⦖",
+        "⸢",
+        "⸣",
+        "⁅",
+        "⁆",
+        "⌜",
+        "⌝",
+        "⌞",
+        "⌟",
+        "⟬",
+        "⟭",
     )
     UNICODE_ANGLE_PAIRS = (
         ("〈", "〉"),
@@ -733,6 +853,17 @@ class DelimiterNeutralizationTests(unittest.TestCase):
         ("❰", "❱"),
         ("⦑", "⦒"),
         ("⧼", "⧽"),
+        # O-15: diez pares Unicode adicionales solicitados.
+        ("⟦", "⟧"),
+        ("⦅", "⦆"),
+        ("⦇", "⦈"),
+        ("⦉", "⦊"),
+        ("⦕", "⦖"),
+        ("⸢", "⸣"),
+        ("⁅", "⁆"),
+        ("⌜", "⌝"),
+        ("⌞", "⌟"),
+        ("⟬", "⟭"),
     )
     RAW_TAG = re.compile(
         r"<\s*/?\s*contenido[\s_-]*no[\s_-]*confiable\s*/?\s*>",
@@ -983,25 +1114,36 @@ class DependencyReproducibilityTests(unittest.TestCase):
     }
     # Herramientas del entorno de desarrollo/pruebas. No hay framework externo
     # de pruebas: la suite usa unittest de la biblioteca estándar y httpx.
-    DEV_TEST_PACKAGES = frozenset({"pip"})
+    # O-16: se exige presencia y versión exacta de pip, no solo su nombre.
+    DEV_TEST_PACKAGE_VERSIONS = {"pip": "25.2"}
+    DEV_TEST_PACKAGES = frozenset(DEV_TEST_PACKAGE_VERSIONS)
     # Distribuciones adicionales detectadas en el .venv que no pertenecen al
     # cierre de ejecución ni a desarrollo/pruebas. Son residuos del SDK cohere
     # y su cierre transitivo (no los requiere la aplicación, que usa httpx).
+    # O-16: cada extra permitido tiene una versión esperada explícita; si se
+    # instala con otra versión o aparece un nombre no contemplado, la prueba
+    # debe fallar. No se afirma que el entorno sea limpio ni reproducible con
+    # hashes/lockfile (R-26/R-28).
+    KNOWN_ADDITIONAL_PACKAGE_VERSIONS = {
+        "cohere": "7.4.0",
+        "fastavro": "1.14.0",
+        "filelock": "4.7.0",
+        "fsspec": "2026.9.0",
+        "hf-xet": "1.8.2",
+        "httpcore2": "2.18.1",
+        "httpx2": "2.18.1",
+        "huggingface-hub": "2.8.0",
+        "tokenizers": "0.23.3",
+        "truststore": "0.10.5",
+        "types-requests": "2.33.0.20261030",
+    }
     KNOWN_ADDITIONAL_PACKAGES = frozenset(
-        {
-            "cohere",
-            "fastavro",
-            "filelock",
-            "fsspec",
-            "hf-xet",
-            "httpcore2",
-            "httpx2",
-            "huggingface-hub",
-            "tokenizers",
-            "truststore",
-            "types-requests",
-        }
+        KNOWN_ADDITIONAL_PACKAGE_VERSIONS
     )
+    # O-16: ausencia de Requires-Python conocida y documentada. No se inventa
+    # una restricción; cualquier otra ausencia no contemplada hace fallar la
+    # comprobación en lugar de omitirse silenciosamente.
+    KNOWN_MISSING_REQUIRES_PYTHON = frozenset({"flatbuffers"})
     EXPECTED_CLOSURE = {
         "annotated-doc",
         "annotated-types",
@@ -1050,13 +1192,46 @@ class DependencyReproducibilityTests(unittest.TestCase):
         return re.sub(r"[-_.]+", "-", name.strip()).lower()
 
     @classmethod
-    def _installed_distribution_names(cls) -> set[str]:
-        names: set[str] = set()
+    def _installed_distribution_versions(cls) -> dict[str, str]:
+        versions: dict[str, str] = {}
         for distribution in importlib.metadata.distributions():
             name = distribution.metadata.get("Name")
-            if name:
-                names.add(cls._normalize(name))
-        return names
+            if not name:
+                continue
+            normalized = cls._normalize(name)
+            if normalized in versions:
+                raise AssertionError(
+                    f"Distribución duplicada en el entorno: {normalized}"
+                )
+            versions[normalized] = distribution.version
+        return versions
+
+    @classmethod
+    def _installed_distribution_names(cls) -> set[str]:
+        return set(cls._installed_distribution_versions())
+
+    @staticmethod
+    def _version_problems(
+        installed_versions: dict[str, str],
+        expected_versions: dict[str, str],
+        *,
+        require_present: bool,
+    ) -> list[str]:
+        problems: list[str] = []
+        if require_present:
+            for name in sorted(set(expected_versions) - set(installed_versions)):
+                problems.append(f"Falta paquete esperado: {name}")
+        for name in sorted(installed_versions):
+            if name not in expected_versions:
+                problems.append(f"Paquete no contemplado: {name}")
+                continue
+            expected = expected_versions[name]
+            actual = installed_versions[name]
+            if actual != expected:
+                problems.append(
+                    f"Versión inesperada para {name}: {actual}; esperada {expected}"
+                )
+        return problems
 
     @classmethod
     def _classify_environment(
@@ -1139,6 +1314,11 @@ class DependencyReproducibilityTests(unittest.TestCase):
                         f"{name} no declara compatibilidad con Python "
                         f"{self.TARGET_PYTHON} (Requires-Python: {requires_python})"
                     )
+            elif name not in self.KNOWN_MISSING_REQUIRES_PYTHON:
+                problems.append(
+                    f"{name} no publica Requires-Python y la ausencia no está "
+                    "contemplada explícitamente"
+                )
 
             for raw_requirement in distribution.requires or []:
                 try:
@@ -1252,26 +1432,26 @@ class DependencyReproducibilityTests(unittest.TestCase):
             with self.subTest(installed=name):
                 self.assertEqual(importlib.metadata.version(name), version)
 
-    # TEST-34e (O-13): inventario del entorno clasificado en ejecución,
-    # desarrollo/pruebas y paquetes adicionales; los extras no deben pasar
-    # desapercibidos y cualquier paquete ajeno a las categorías conocidas falla.
+    # TEST-34e (O-13/O-16): inventario del entorno clasificado en ejecución,
+    # desarrollo/pruebas y paquetes adicionales; se validan versiones exactas,
+    # se exige pip presente y cualquier extra desconocido o con versión
+    # inesperada hace fallar la prueba.
     def test_test34_environment_inventory_classifies_packages(self):
         pins, errors = self._parse_requirements(
             self.REQUIREMENTS_PATH.read_text(encoding="utf-8")
         )
         self.assertEqual(errors, [])
-        installed = self._installed_distribution_names()
+        installed_versions = self._installed_distribution_versions()
+        installed = set(installed_versions)
         inventory = self._classify_environment(
             installed,
             set(pins),
-            self.DEV_TEST_PACKAGES,
+            set(self.DEV_TEST_PACKAGES),
         )
 
         self.assertEqual(inventory["missing_runtime"], set())
         self.assertEqual(inventory["runtime"], set(pins))
-        self.assertEqual(
-            inventory["dev_test"], self.DEV_TEST_PACKAGES & installed
-        )
+        self.assertEqual(inventory["dev_test"], set(self.DEV_TEST_PACKAGES))
         self.assertTrue(
             self.KNOWN_ADDITIONAL_PACKAGES.isdisjoint(inventory["runtime"])
         )
@@ -1287,9 +1467,56 @@ class DependencyReproducibilityTests(unittest.TestCase):
             "Paquetes adicionales no contemplados en el entorno: "
             f"{sorted(unknown_additional)}",
         )
+        self.assertEqual(
+            self.DEV_TEST_PACKAGES - installed,
+            set(),
+            "Herramientas de desarrollo/pruebas ausentes: "
+            f"{sorted(self.DEV_TEST_PACKAGES - installed)}",
+        )
 
-    # TEST-34f (O-13): el clasificador detecta paquetes adicionales inesperados
-    # sin confundirlos con dependencias de ejecución o de desarrollo/pruebas.
+        runtime_versions = {
+            name: installed_versions[name] for name in inventory["runtime"]
+        }
+        self.assertEqual(
+            self._version_problems(
+                runtime_versions, pins, require_present=True
+            ),
+            [],
+        )
+        dev_test_versions = {
+            name: installed_versions[name]
+            for name in inventory["dev_test"]
+        }
+        self.assertEqual(
+            self._version_problems(
+                dev_test_versions,
+                self.DEV_TEST_PACKAGE_VERSIONS,
+                require_present=True,
+            ),
+            [],
+        )
+        additional_versions = {
+            name: installed_versions[name]
+            for name in inventory["additional"]
+        }
+        self.assertEqual(
+            self._version_problems(
+                additional_versions,
+                self.KNOWN_ADDITIONAL_PACKAGE_VERSIONS,
+                require_present=False,
+            ),
+            [],
+        )
+        self.assertEqual(
+            installed,
+            set(pins)
+            | set(self.DEV_TEST_PACKAGES)
+            | set(inventory["additional"]),
+        )
+
+    # TEST-34f (O-13/O-16): el clasificador detecta paquetes adicionales
+    # inesperados y el validador de versiones rechaza un extra permitido con
+    # versión distinta o una herramienta ausente.
     def test_test34_checker_detects_unexpected_additional_package(self):
         inventory = self._classify_environment(
             {"fastapi", "pip", "cohere", "paquete-inesperado"},
@@ -1307,15 +1534,50 @@ class DependencyReproducibilityTests(unittest.TestCase):
         )
         self.assertEqual(unexpected, {"paquete-inesperado"})
 
-    # TEST-34g (O-13): todas las distribuciones instaladas (ejecución,
+        problems = self._version_problems(
+            {"cohere": "0.0.1", "paquete-inesperado": "1.0"},
+            {"cohere": "7.4.0"},
+            require_present=False,
+        )
+        self.assertTrue(
+            any("Versión inesperada para cohere" in problem for problem in problems)
+        )
+        self.assertTrue(
+            any("Paquete no contemplado: paquete-inesperado" in problem for problem in problems)
+        )
+        self.assertEqual(
+            self._version_problems(
+                {"cohere": "7.4.0"}, {"cohere": "7.4.0"}, require_present=False
+            ),
+            [],
+        )
+        self.assertTrue(
+            self._version_problems(
+                {}, {"pip": "25.2"}, require_present=True
+            )
+        )
+
+    # TEST-34g (O-13/O-16): todas las distribuciones instaladas (ejecución,
     # desarrollo/pruebas y adicionales) declaran compatibilidad con Python
-    # 3.13.8 cuando publican Requires-Python.
+    # 3.13.8 cuando publican Requires-Python. La ausencia de este metadato en
+    # flatbuffers se trata explícitamente como ausencia conocida, sin inventar
+    # restricciones ni omitirla; cualquier otra ausencia es un fallo.
     def test_test34_installed_distributions_are_python_compatible(self):
+        installed_versions = self._installed_distribution_versions()
+        self.assertIn("flatbuffers", installed_versions)
         problems = []
+        missing_requires_python = set()
         for distribution in importlib.metadata.distributions():
             name = distribution.metadata.get("Name") or "desconocido"
+            normalized = self._normalize(str(name))
             requires_python = distribution.metadata.get("Requires-Python")
             if not requires_python:
+                if normalized in self.KNOWN_MISSING_REQUIRES_PYTHON:
+                    missing_requires_python.add(normalized)
+                    continue
+                problems.append(
+                    f"{name}: sin Requires-Python no contemplado"
+                )
                 continue
             try:
                 compatible = SpecifierSet(requires_python).contains(
@@ -1326,6 +1588,10 @@ class DependencyReproducibilityTests(unittest.TestCase):
             if not compatible:
                 problems.append(f"{name}: {requires_python}")
         self.assertEqual(problems, [])
+        self.assertEqual(
+            missing_requires_python,
+            set(self.KNOWN_MISSING_REQUIRES_PYTHON),
+        )
 
     # TEST-34b: el verificador detecta líneas sin fijar y versiones incompatibles.
     def test_test34_checker_detects_unpinned_and_incompatible_dependencies(self):

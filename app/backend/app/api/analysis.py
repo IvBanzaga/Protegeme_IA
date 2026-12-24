@@ -16,7 +16,8 @@ from app.core.config import MAX_IMAGE_UPLOAD_BYTES_LIMIT
 from app.core.protection import (
     IMAGE_GATE_HELD_STATE_KEY,
     MESSAGE_CONCURRENCY_LIMIT,
-    get_concurrency_gate,
+    get_analysis_concurrency_gate,
+    get_image_concurrency_gate,
 )
 from app.schemas.analysis import AnalysisResult, ContentType
 from app.schemas.email import EmailAnalysisRequest
@@ -79,12 +80,20 @@ IMAGE_LIMITATION = (
 )
 
 
-def _acquire_gate():
+def _acquire_gate(gate_getter):
     settings = config.get_settings()
-    gate = get_concurrency_gate(settings.max_concurrent_analyses)
+    gate = gate_getter(settings.max_concurrent_analyses)
     if not gate.acquire(blocking=False):
         raise HTTPException(status_code=503, detail=MESSAGE_CONCURRENCY_LIMIT)
     return gate
+
+
+def _acquire_analysis_gate():
+    return _acquire_gate(get_analysis_concurrency_gate)
+
+
+def _acquire_image_gate():
+    return _acquire_gate(get_image_concurrency_gate)
 
 
 def _provider_http_error(exc: cohere_service.CohereServiceError) -> HTTPException:
@@ -147,7 +156,7 @@ def _run_provider_analysis(
     content_type: ContentType,
     text: str,
 ) -> AnalysisResult:
-    gate = _acquire_gate()
+    gate = _acquire_analysis_gate()
     try:
         return _call_provider(content_type, text)
     finally:
@@ -259,18 +268,20 @@ def analyze_image(
     tamaño y dimensiones. La imagen no se guarda ni se ejecuta; el texto OCR se
     envía al proveedor como contenido no confiable.
 
-    El cupo de concurrencia lo mantiene el middleware desde antes de leer el
-    cuerpo y de que FastAPI parsee el multipart (H-10); el endpoint lo respeta
-    y, si se invoca sin ese middleware, lo adquiere como respaldo. La lectura
-    acotada, la validación/decodificación de la imagen, el OCR y la llamada al
-    proveedor se ejecutan dentro del cupo y fuera del bucle de eventos
-    (endpoint síncrono). El semáforo se libera siempre en ``finally``, también
-    ante errores de lectura, validación u OCR.
+    El cupo de concurrencia de imágenes (independiente del cupo de análisis
+    JSON, R-34) lo mantiene el middleware desde antes de leer el cuerpo y de
+    que FastAPI parsee el multipart (H-10); el endpoint lo respeta y, si se
+    invoca sin ese middleware, adquiere el cupo de imagen como respaldo. La
+    lectura acotada, la validación/decodificación de la imagen, el OCR y la
+    llamada al proveedor se ejecutan dentro del cupo y fuera del bucle de
+    eventos (endpoint síncrono). El semáforo se libera siempre en ``finally``,
+    también ante errores de lectura, validación, OCR, proveedor, cancelación o
+    desconexión.
     """
     settings = config.get_settings()
     gate = None
     if not getattr(request.state, IMAGE_GATE_HELD_STATE_KEY, False):
-        gate = _acquire_gate()
+        gate = _acquire_image_gate()
     try:
         try:
             raw = image.file.read(settings.max_image_upload_bytes + 1)
