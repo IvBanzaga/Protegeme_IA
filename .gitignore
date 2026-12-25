@@ -10,11 +10,17 @@
 *.pfx
 *.key
 **/credentials.json
-.agents
-.codex
-.github
-.opencode
-.vscode
+
+# Configuraciones y recursos locales
+.agents/
+.codex/
+.opencode/
+.vscode/
+
+# Documentación y recursos internos
+prompts/
+scripts/
+AGENTS.md
 
 # Configuración local por usuario o entorno
 *.local.json
