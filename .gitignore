@@ -16,6 +16,7 @@
 .codex/
 .opencode/
 .vscode/
+.github
 
 # Documentación y recursos internos
 prompts/
