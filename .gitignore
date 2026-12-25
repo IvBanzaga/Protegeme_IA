@@ -17,7 +17,7 @@
 .opencode/
 .vscode/
 .github
-.docs/
+docs/
 # Documentación y recursos internos
 prompts/
 scripts/
