@@ -273,27 +273,6 @@ Para desplegar en producción, define las variables de entorno requeridas direct
 
 ---
 
-## Otros proyectos y documentación del repositorio
-
-### Proyecto VIGIA 1.0 (documentación conceptual)
-
-En `docs/Proyecto Vigia/` se encuentra la propuesta técnica de **VIGIA 1.0**, un prototipo de vigilancia inteligente de zonas restringidas que combina visión artificial (detección y seguimiento anónimo de personas), motor de reglas determinista y generación de informes asistida por LLM (Cohere u Ollama local).
-
-| Concepto general | Arquitectura propuesta | Maqueta de dashboard |
-| :---: | :---: | :---: |
-| ![Concepto de VIGIA 1.0](docs/Proyecto%20Vigia/imagenes/vigia_concepto.png) | ![Arquitectura de VIGIA 1.0](docs/Proyecto%20Vigia/imagenes/vigia_arquitectura.png) | ![Dashboard conceptual de VIGIA 1.0](docs/Proyecto%20Vigia/imagenes/vigia_dashboard.png) |
-
-### Metodología RUEDA DE COLORES
-
-La carpeta `prompts/` junto con `AGENTS.md` define los roles, límites y plantillas de trazabilidad del ciclo de seguridad:
-
-- **Red Team / AppSec:** auditoría, identificación y reproducción de hallazgos.
-- **Yellow Team:** remediación segura del código fuente.
-- **Blue Team:** hardening, gestión de secretos, permisos y recuperación.
-- **Purple Team:** automatización de verificaciones, regresiones y CI/CD.
-
----
-
 ## Contribuir
 
 - Abrir un issue describiendo la propuesta.
