@@ -7,7 +7,7 @@
 
 # ProtegeMe AI — Repositorio de Ciberseguridad e IA
 
-![Portada ilustrada de ProtegeMe AI](docs/ProtegeMe_AI/imagenes/portada-ilustrada.png)
+![Portada ilustrada de ProtegeMe AI](img/portada-ilustrada.png)
 
 > **ProtegeMe AI** es una aplicación web educativa y de aprendizaje diseñada para ayudar a personas sin conocimientos técnicos a identificar posibles intentos de *phishing*, suplantaciones de identidad, enlaces sospechosos y fraudes digitales antes de confiar en ellos.
 
@@ -64,7 +64,7 @@ La interfaz ofrece cuatro herramientas accesibles directamente, sin registro ni 
 
 ## Niveles orientativos de riesgo
 
-![Niveles de riesgo de ProtegeMe AI](docs/ProtegeMe_AI/imagenes/niveles-riesgo.svg)
+![Niveles de riesgo de ProtegeMe AI](img/niveles-riesgo.svg)
 
 | Nivel | Significado | Orientación |
 | :--- | :--- | :--- |
@@ -81,11 +81,11 @@ La interfaz ofrece cuatro herramientas accesibles directamente, sin registro ni 
 
 El sistema separa el cliente web (**React + Vite**) de la API de análisis (**Python + FastAPI**), que coordina la validación de entradas, las comprobaciones locales (análisis estructural de URLs y OCR local en memoria con RapidOCR/ONNXRuntime) y la invocación controlada al proveedor de IA.
 
-![Arquitectura de ProtegeMe AI](docs/ProtegeMe_AI/imagenes/arquitectura.svg)
+![Arquitectura de ProtegeMe AI](img/arquitectura.svg)
 
 ### Flujo de análisis paso a paso
 
-![Flujo de análisis de ProtegeMe AI](docs/ProtegeMe_AI/imagenes/flujo-analisis.svg)
+![Flujo de análisis de ProtegeMe AI](img/flujo-analisis.svg)
 
 ---
 
@@ -124,6 +124,7 @@ El sistema separa el cliente web (**React + Vite**) de la API de análisis (**Py
 │   │   └── tests/              # Pruebas automatizadas del frontend
 │   └── vercel.json             # Enrutamiento de servicios frontend y backend para Vercel
 ├── docs/
+│   ├── img/                    # Imágenes para la documentación
 │   ├── ProtegeMe_AI/           # Dossier técnico, diagramas, auditorías Red/Yellow/Blue Team
 │   ├── Proyecto Vigia/         # Documentación y diseños conceptuales de VIGIA 1.0
 │   └── ...                     # Guías de Linux, Git/GitHub, OpenCode, PowerShell y VS Code
@@ -134,7 +135,6 @@ El sistema separa el cliente web (**React + Vite**) de la API de análisis (**Py
 └── package.json                # Scripts raíz del workspace frontend
 ```
 
----
 
 ## Requisitos
 
@@ -269,7 +269,7 @@ Para desplegar en producción, define las variables de entorno requeridas direct
 
 ## Hoja de ruta
 
-![Hoja de ruta de ProtegeMe AI](docs/ProtegeMe_AI/imagenes/hoja-ruta.svg)
+![Hoja de ruta de ProtegeMe AI](img/hoja-ruta.svg)
 
 ---
 
