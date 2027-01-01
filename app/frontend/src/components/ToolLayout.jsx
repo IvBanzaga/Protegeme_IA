@@ -9,6 +9,7 @@ export default function ToolLayout({
   onBack,
   showResult = false,
   onEditInput,
+  editInputLabel = 'Modificar contenido enviado',
   children,
   result,
 }) {
@@ -62,7 +63,7 @@ export default function ToolLayout({
                   <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
                     <path d="M12.5 5 7.5 10l5 5" />
                   </svg>
-                  <span>Modificar contenido enviado</span>
+                  <span>{editInputLabel}</span>
                 </button>
               </div>
             )}

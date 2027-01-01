@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import AnalysisResult from './AnalysisResult.jsx';
 import ToolLayout from './ToolLayout.jsx';
+import { buildMessageInputSummary } from '../lib/history.js';
 
 const MAX_MESSAGE_LENGTH = 5000;
 const RISK_LEVELS = new Set(['low', 'caution', 'high', 'critical']);
@@ -30,7 +31,7 @@ function isAnalysisResult(value) {
   );
 }
 
-export default function MessageAnalyzer({ onBack }) {
+export default function MessageAnalyzer({ onBack, onAnalysisComplete }) {
   const [text, setText] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -89,6 +90,11 @@ export default function MessageAnalyzer({ onBack }) {
       }
 
       setResult(payload);
+      onAnalysisComplete?.({
+        type: 'message',
+        inputSummary: buildMessageInputSummary(text),
+        result: payload,
+      });
     } catch {
       setError(
         'No se ha podido conectar con el servicio de análisis. Comprueba tu conexión e inténtalo de nuevo.',
@@ -104,7 +110,7 @@ export default function MessageAnalyzer({ onBack }) {
       titleId="message-title"
       title="Analizar mensaje"
       description="Pega un SMS, WhatsApp o texto sospechoso."
-      privacyNotice="El contenido se analiza con IA y no se guarda en esta aplicación. Resultado orientativo: evita pegar contraseñas o códigos reales."
+      privacyNotice="El contenido no se guarda en ningún servidor; el historial se conserva exclusivamente en este navegador sin sincronización con otros dispositivos. Resultado orientativo: evita pegar contraseñas o códigos reales."
       onBack={onBack}
       showResult={Boolean(result)}
       onEditInput={() => setResult(null)}

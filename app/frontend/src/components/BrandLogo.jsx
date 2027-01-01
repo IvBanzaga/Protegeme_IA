@@ -103,6 +103,19 @@ export function ToolIcon({ name, className }) {
           <path d="m21 15-4.8-4.8L7.5 19.5" />
         </svg>
       );
+    case 'history':
+      return (
+        <svg
+          className={className}
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <path d="M3.5 12a8.5 8.5 0 1 0 2.5-6.02L3.5 8.5" />
+          <path d="M3.5 4.5v4h4" />
+          <path d="M12 7.75V12l3 1.75" />
+        </svg>
+      );
     default:
       return null;
   }

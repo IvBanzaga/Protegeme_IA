@@ -10,13 +10,14 @@ import {
   analyzeEmail,
   validateEmailForm,
 } from '../lib/analysis.js';
+import { buildEmailInputSummary } from '../lib/history.js';
 
 const ERROR_OVERRIDES = {
   413: 'El correo es demasiado grande. Reduce el contenido e inténtalo de nuevo.',
   422: 'El correo no es válido. Revisa el cuerpo y la dirección del remitente.',
 };
 
-export default function EmailAnalyzer({ onBack }) {
+export default function EmailAnalyzer({ onBack, onAnalysisComplete }) {
   const [senderName, setSenderName] = useState('');
   const [senderAddress, setSenderAddress] = useState('');
   const [subject, setSubject] = useState('');
@@ -93,6 +94,15 @@ export default function EmailAnalyzer({ onBack }) {
         setError(outcome.error);
       } else {
         setResult(outcome.result);
+        onAnalysisComplete?.({
+          type: 'email',
+          inputSummary: buildEmailInputSummary(payload),
+          inputMeta: {
+            senderAddress: payload.sender_address || null,
+            subject: payload.subject || null,
+          },
+          result: outcome.result,
+        });
       }
     } catch {
       setError(
@@ -109,7 +119,7 @@ export default function EmailAnalyzer({ onBack }) {
       titleId="email-title"
       title="Analizar correo"
       description="Revisa remitente, asunto, contenido y enlaces sin abrirlos."
-      privacyNotice="El contenido no se guarda en esta aplicación. No se verifica técnicamente el remitente (SPF, DKIM o DMARC) y ningún enlace se abre ni se visita."
+      privacyNotice="El contenido no se guarda en ningún servidor; el historial se conserva exclusivamente en este navegador sin sincronización con otros dispositivos. No se verifica técnicamente el remitente (SPF, DKIM o DMARC) y ningún enlace se abre ni se visita."
       onBack={onBack}
       showResult={Boolean(result)}
       onEditInput={() => setResult(null)}

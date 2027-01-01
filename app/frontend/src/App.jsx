@@ -1,14 +1,22 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import AnalyzeOption from './components/AnalyzeOption.jsx';
 import Header from './components/Header.jsx';
 import MobileBottomNav from './components/MobileBottomNav.jsx';
 import SecurityTips from './components/SecurityTips.jsx';
 import HelpModal from './components/HelpModal.jsx';
+import HistoryView from './components/HistoryView.jsx';
 import ToolModal from './components/ToolModal.jsx';
 import MessageAnalyzer from './components/MessageAnalyzer.jsx';
 import EmailAnalyzer from './components/EmailAnalyzer.jsx';
 import UrlAnalyzer from './components/UrlAnalyzer.jsx';
 import ImageAnalyzer from './components/ImageAnalyzer.jsx';
+import {
+  HISTORY_STORAGE_KEY,
+  addHistoryEntry,
+  clearHistory,
+  loadHistory,
+  removeHistoryEntry,
+} from './lib/history.js';
 import messageIllustration from './assets/images/tool_card_message_1797939865777.jpg';
 import emailIllustration from './assets/images/tool_card_email_1797939867753.jpg';
 import linkIllustration from './assets/images/tool_card_link_1797939866990.jpg';
@@ -57,12 +65,42 @@ const TOOL_TITLE_IDS = {
   email: 'email-title',
   url: 'url-title',
   image: 'image-title',
+  history: 'history-title',
 };
 
 export default function App() {
   const [activeTool, setActiveTool] = useState(null);
   const [helpOpen, setHelpOpen] = useState(false);
-  const ActiveTool = activeTool ? TOOL_COMPONENTS[activeTool] : null;
+  const [historyEntries, setHistoryEntries] = useState(() => loadHistory());
+
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return undefined;
+    }
+    function handleStorageChange(event) {
+      if (event.key === null || event.key === HISTORY_STORAGE_KEY) {
+        setHistoryEntries(loadHistory());
+      }
+    }
+    window.addEventListener('storage', handleStorageChange);
+    return () => window.removeEventListener('storage', handleStorageChange);
+  }, []);
+
+  function handleRecordAnalysis(entry) {
+    setHistoryEntries(addHistoryEntry(entry));
+  }
+
+  function handleRemoveHistoryEntry(id) {
+    setHistoryEntries(removeHistoryEntry(id));
+  }
+
+  function handleClearHistory() {
+    setHistoryEntries(clearHistory());
+  }
+
+  const ActiveTool =
+    activeTool && activeTool !== 'history' ? TOOL_COMPONENTS[activeTool] : null;
+  const isModalOpen = activeTool === 'history' || Boolean(ActiveTool);
 
   return (
     <div className="app-shell">
@@ -70,6 +108,7 @@ export default function App() {
         activeTool={activeTool}
         onNavigate={setActiveTool}
         onOpenHelp={() => setHelpOpen(true)}
+        historyCount={historyEntries.length}
       />
 
       <main className="launcher-stage">
@@ -96,19 +135,34 @@ export default function App() {
           <SecurityTips />
 
           <div className="launcher-privacy" role="note">
-            <svg
-              className="launcher-privacy-icon"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-              focusable="false"
+            <div className="launcher-privacy-copy">
+              <svg
+                className="launcher-privacy-icon"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <rect x="5" y="11" width="14" height="9.5" rx="2.2" />
+                <path d="M8.25 11V7.75a3.75 3.75 0 1 1 7.5 0V11" />
+              </svg>
+              <p>
+                Todas las herramientas están disponibles · Historial guardado
+                exclusivamente en este navegador (sin sincronización entre
+                dispositivos) · Análisis orientativo sin abrir enlaces
+              </p>
+            </div>
+            <button
+              type="button"
+              className="launcher-history-button"
+              onClick={() => setActiveTool('history')}
             >
-              <path d="M12 3.2 5.2 6v5.4c0 4.6 2.9 8.5 6.8 9.8 3.9-1.3 6.8-5.2 6.8-9.8V6L12 3.2Z" />
-              <path d="m9.2 12.1 1.9 1.9 3.8-4" />
-            </svg>
-            <p>
-              Todas las herramientas están disponibles · No guardamos tu contenido ·
-              Análisis orientativo sin abrir enlaces
-            </p>
+              <span>Ver historial</span>
+              {historyEntries.length > 0 && (
+                <span className="launcher-history-count tabular-value">
+                  {historyEntries.length}
+                </span>
+              )}
+            </button>
           </div>
         </section>
       </main>
@@ -116,11 +170,26 @@ export default function App() {
       <MobileBottomNav activeTool={activeTool} onNavigate={setActiveTool} />
 
       <ToolModal
-        isOpen={Boolean(ActiveTool)}
+        isOpen={isModalOpen}
         labelledBy={activeTool ? TOOL_TITLE_IDS[activeTool] : undefined}
         onClose={() => setActiveTool(null)}
       >
-        {ActiveTool && <ActiveTool onBack={() => setActiveTool(null)} />}
+        {activeTool === 'history' ? (
+          <HistoryView
+            entries={historyEntries}
+            onRemoveEntry={handleRemoveHistoryEntry}
+            onClearHistory={handleClearHistory}
+            onOpenTool={(toolId) => setActiveTool(toolId)}
+            onBack={() => setActiveTool(null)}
+          />
+        ) : (
+          ActiveTool && (
+            <ActiveTool
+              onBack={() => setActiveTool(null)}
+              onAnalysisComplete={handleRecordAnalysis}
+            />
+          )
+        )}
       </ToolModal>
 
       <HelpModal isOpen={helpOpen} onClose={() => setHelpOpen(false)} />

@@ -74,6 +74,8 @@ test('el panel muestra las cuatro tarjetas como disponibles', () => {
     assert.ok(html.includes(title), `falta la tarjeta: ${title}`);
   }
   assert.ok(html.includes('Todas las herramientas están disponibles'));
+  assert.ok(html.includes('Historial'));
+  assert.ok(html.includes('exclusivamente en este navegador'));
 });
 
 test('EmailAnalyzer muestra los campos, avisos de alcance y privacidad', () => {
@@ -90,7 +92,8 @@ test('EmailAnalyzer muestra los campos, avisos de alcance y privacidad', () => {
     assert.ok(html.includes(`id="${id}"`), `falta el campo ${id}`);
   }
   assert.ok(html.includes('SPF, DKIM o DMARC'));
-  assert.ok(html.includes('no se guarda en esta aplicación'));
+  assert.ok(html.includes('no se guarda en ningún servidor'));
+  assert.ok(html.includes('exclusivamente en este navegador'));
   assert.ok(html.includes('Ninguno se abre ni se visita'));
   assert.ok(html.includes('Analizar correo'));
 });
@@ -115,7 +118,8 @@ test('ImageAnalyzer restringe formatos y avisa del OCR y del límite de tamaño'
   assert.ok(html.includes('PNG, JPEG o WebP'));
   assert.ok(html.includes('2 MB'));
   assert.ok(html.includes('OCR'));
-  assert.ok(html.includes('no se guarda en esta aplicación'));
+  assert.ok(html.includes('no se guarda'));
+  assert.ok(html.includes('historial local de este navegador'));
   assert.ok(html.includes('Analizar captura'));
 });
 
@@ -126,7 +130,8 @@ test('el analizador de mensajes mantiene su formulario tras la integración', ()
   assert.ok(html.includes('id="message-text"'));
   assert.match(html, /maxlength="5000"/i);
   assert.ok(html.includes('Analizar mensaje'));
-  assert.ok(html.includes('no se guarda en esta aplicación'));
+  assert.ok(html.includes('no se guarda en ningún servidor'));
+  assert.ok(html.includes('exclusivamente en este navegador'));
 });
 
 test('AnalysisResult permite personalizar el texto de analizar otro elemento', () => {

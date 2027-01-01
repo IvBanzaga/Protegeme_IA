@@ -6,6 +6,7 @@ import {
   analyzeImage,
   validateImageFile,
 } from '../lib/analysis.js';
+import { buildImageInputSummary } from '../lib/history.js';
 
 const ERROR_OVERRIDES = {
   413: 'La imagen supera el tamaño máximo permitido (2 MB). Reduce su tamaño e inténtalo de nuevo.',
@@ -22,7 +23,7 @@ function formatSize(bytes) {
   return `${kilobytes} KB`;
 }
 
-export default function ImageAnalyzer({ onBack }) {
+export default function ImageAnalyzer({ onBack, onAnalysisComplete }) {
   const [file, setFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -124,6 +125,15 @@ export default function ImageAnalyzer({ onBack }) {
         setError(outcome.error);
       } else {
         setResult(outcome.result);
+        onAnalysisComplete?.({
+          type: 'image',
+          inputSummary: buildImageInputSummary(file),
+          inputMeta: {
+            fileName: file?.name || 'captura',
+            fileSize: file?.size || 0,
+          },
+          result: outcome.result,
+        });
       }
     } catch {
       setError(
@@ -140,7 +150,7 @@ export default function ImageAnalyzer({ onBack }) {
       titleId="image-title"
       title="Analizar captura"
       description="Sube una imagen nítida para leer su texto mediante OCR."
-      privacyNotice="La imagen se procesa en memoria y no se guarda en esta aplicación. Formatos admitidos: PNG, JPEG o WebP hasta 2 MB. El OCR puede cometer errores de lectura."
+      privacyNotice="La imagen se procesa en memoria y no se guarda; solo se conserva el resumen del análisis en el historial local de este navegador sin sincronización con otros dispositivos. Formatos admitidos: PNG, JPEG o WebP hasta 2 MB. El OCR puede cometer errores de lectura."
       onBack={onBack}
       showResult={Boolean(result)}
       onEditInput={() => setResult(null)}

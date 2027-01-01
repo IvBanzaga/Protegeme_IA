@@ -8,7 +8,12 @@ const NAV_ITEMS = [
   { id: 'image', label: 'Captura' },
 ];
 
-export default function Header({ activeTool, onNavigate, onOpenHelp }) {
+export default function Header({
+  activeTool,
+  onNavigate,
+  onOpenHelp,
+  historyCount = 0,
+}) {
   const [menuOpen, setMenuOpen] = useState(false);
   const headerRef = useRef(null);
 
@@ -47,6 +52,8 @@ export default function Header({ activeTool, onNavigate, onOpenHelp }) {
     onOpenHelp();
   }
 
+  const isHistoryActive = activeTool === 'history';
+
   return (
     <header className="site-header" ref={headerRef}>
       <div className="site-header-inner">
@@ -78,6 +85,32 @@ export default function Header({ activeTool, onNavigate, onOpenHelp }) {
         </nav>
 
         <div className="header-actions">
+          <button
+            type="button"
+            className={`history-trigger${
+              isHistoryActive ? ' history-trigger--active' : ''
+            }`}
+            aria-current={isHistoryActive ? 'page' : undefined}
+            onClick={() => handleNavigate('history')}
+          >
+            <svg
+              className="history-trigger-icon"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M3.5 12a8.5 8.5 0 1 0 2.5-6.02L3.5 8.5" />
+              <path d="M3.5 4.5v4h4" />
+              <path d="M12 7.75V12l3 1.75" />
+            </svg>
+            <span className="history-trigger-label">Historial</span>
+            {historyCount > 0 && (
+              <span className="history-trigger-count tabular-value">
+                {historyCount}
+              </span>
+            )}
+          </button>
+
           <button
             type="button"
             className="help-trigger"
@@ -141,6 +174,16 @@ export default function Header({ activeTool, onNavigate, onOpenHelp }) {
               );
             })}
           </div>
+          <button
+            type="button"
+            className={`mobile-compact-item mobile-compact-history${
+              isHistoryActive ? ' mobile-compact-item--active' : ''
+            }`}
+            aria-current={isHistoryActive ? 'page' : undefined}
+            onClick={() => handleNavigate('history')}
+          >
+            Historial local{historyCount > 0 ? ` (${historyCount})` : ''}
+          </button>
           <button
             type="button"
             className="mobile-compact-help"

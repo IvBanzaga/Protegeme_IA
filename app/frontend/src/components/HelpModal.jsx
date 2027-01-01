@@ -125,8 +125,9 @@ export default function HelpModal({ isOpen, onClose }) {
                 documentos confidenciales.
               </li>
               <li>
-                El contenido se envía al servicio de análisis para revisarlo y no se
-                almacena en esta aplicación.
+                El contenido no se almacena en ningún servidor: el historial de
+                comprobaciones se guarda exclusivamente en este navegador
+                (<code>localStorage</code>) y no se sincroniza con otros dispositivos.
               </li>
               <li>
                 Los enlaces se revisan únicamente como texto: nunca se abren ni se

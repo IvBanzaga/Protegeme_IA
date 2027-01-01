@@ -6,13 +6,14 @@ import {
   analyzeUrl,
   validateUrlInput,
 } from '../lib/analysis.js';
+import { buildUrlInputSummary } from '../lib/history.js';
 
 const ERROR_OVERRIDES = {
   413: 'La petición es demasiado grande. Acorta la URL e inténtalo de nuevo.',
   422: 'La URL no es válida. Debe empezar por http:// o https:// y no contener espacios.',
 };
 
-export default function UrlAnalyzer({ onBack }) {
+export default function UrlAnalyzer({ onBack, onAnalysisComplete }) {
   const [url, setUrl] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -57,6 +58,12 @@ export default function UrlAnalyzer({ onBack }) {
         setError(outcome.error);
       } else {
         setResult(outcome.result);
+        onAnalysisComplete?.({
+          type: 'url',
+          inputSummary: buildUrlInputSummary(url),
+          inputMeta: { url: url.trim() },
+          result: outcome.result,
+        });
       }
     } catch {
       setError(
@@ -73,7 +80,7 @@ export default function UrlAnalyzer({ onBack }) {
       titleId="url-title"
       title="Comprobar enlace"
       description="Analiza una URL como texto: nunca se abre ni se visita."
-      privacyNotice="La dirección no se guarda en esta aplicación, nunca se abre ni se visita y no se consulta su reputación en servicios externos. Se revisan dominio, subdominios, acortadores y patrones engañosos."
+      privacyNotice="La dirección nunca se abre ni se visita y no se consulta su reputación en servicios externos. El historial se guarda exclusivamente en este navegador sin sincronización con otros dispositivos. Se revisan dominio, subdominios, acortadores y patrones engañosos."
       onBack={onBack}
       showResult={Boolean(result)}
       onEditInput={() => setResult(null)}
