@@ -2449,6 +2449,113 @@ textarea {
   stroke-linejoin: round;
 }
 
+.history-transfer-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.history-transfer-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 2.25rem;
+  padding: 0.35rem 0.85rem;
+  border: 1px solid rgba(2, 132, 199, 0.3);
+  border-radius: var(--radius-sm);
+  background: linear-gradient(180deg, #ffffff 0%, #eff8ff 100%);
+  color: var(--color-navy);
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 1px 3px rgba(2, 132, 199, 0.12);
+  transition:
+    border-color 150ms var(--ease-out),
+    background 150ms var(--ease-out),
+    box-shadow 150ms var(--ease-out);
+}
+
+.history-transfer-button svg {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.history-transfer-button:hover:not(:disabled) {
+  border-color: var(--color-tech);
+  background: linear-gradient(180deg, #ffffff 0%, #d8efff 100%);
+  color: var(--color-navy-strong);
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.35);
+}
+
+.history-transfer-button:focus-visible {
+  outline: 2px solid var(--color-tech);
+  outline-offset: 2px;
+}
+
+.history-transfer-button:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.history-feedback {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.62rem 0.85rem;
+  border-radius: var(--radius-md);
+  font-size: 0.83rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.history-feedback--success {
+  border: 1px solid var(--risk-low-border);
+  background: var(--risk-low-bg);
+  color: var(--risk-low-ink);
+}
+
+.history-feedback--error {
+  border: 1px solid var(--risk-critical-border);
+  background: var(--risk-critical-bg);
+  color: var(--risk-critical-ink);
+}
+
+.history-feedback-close {
+  display: grid;
+  place-items: center;
+  width: 1.65rem;
+  height: 1.65rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: currentColor;
+  font-size: 1.1rem;
+  line-height: 1;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.history-feedback-close:hover {
+  background: rgba(13, 34, 56, 0.08);
+}
+
+.history-feedback-close:focus-visible {
+  outline: 2px solid var(--color-tech);
+  outline-offset: 2px;
+}
+
 .history-filters {
   display: flex;
   flex-wrap: wrap;

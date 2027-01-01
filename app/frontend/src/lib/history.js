@@ -9,7 +9,9 @@
 import { isAnalysisResult } from './analysis.js';
 
 export const HISTORY_STORAGE_KEY = 'protegeme_ai_history_v1';
+export const HISTORY_EXPORT_VERSION = 1;
 export const MAX_HISTORY_ITEMS = 50;
+export const MAX_HISTORY_IMPORT_BYTES = 2_000_000;
 
 export const HISTORY_TYPES = ['message', 'email', 'url', 'image'];
 const VALID_HISTORY_TYPES = new Set(HISTORY_TYPES);
@@ -124,6 +126,7 @@ function isValidEntry(entry) {
   return Boolean(
     entry &&
       typeof entry === 'object' &&
+      !Array.isArray(entry) &&
       typeof entry.id === 'string' &&
       entry.id.trim() &&
       VALID_HISTORY_TYPES.has(entry.type) &&
@@ -132,6 +135,47 @@ function isValidEntry(entry) {
       typeof entry.inputSummary === 'string' &&
       isAnalysisResult(entry.result),
   );
+}
+
+function sanitizeImportedEntry(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return null;
+  }
+  if (!VALID_HISTORY_TYPES.has(raw.type) || !isAnalysisResult(raw.result)) {
+    return null;
+  }
+  const createdAt =
+    typeof raw.createdAt === 'string' && !Number.isNaN(Date.parse(raw.createdAt))
+      ? new Date(Date.parse(raw.createdAt)).toISOString()
+      : null;
+  if (!createdAt) {
+    return null;
+  }
+  const id =
+    typeof raw.id === 'string' && raw.id.trim()
+      ? raw.id.trim().slice(0, 128)
+      : generateId();
+  const inputSummary =
+    typeof raw.inputSummary === 'string' && raw.inputSummary.trim()
+      ? truncateText(raw.inputSummary, 220)
+      : `${HISTORY_TYPE_META[raw.type].label} analizado`;
+  const inputMeta =
+    raw.inputMeta && typeof raw.inputMeta === 'object' && !Array.isArray(raw.inputMeta)
+      ? raw.inputMeta
+      : null;
+
+  return {
+    id,
+    type: raw.type,
+    createdAt,
+    inputSummary,
+    inputMeta,
+    result: raw.result,
+  };
+}
+
+function entryFingerprint(entry) {
+  return `${entry.type}|${Date.parse(entry.createdAt)}|${entry.inputSummary}`;
 }
 
 function sortChronologicallyDesc(entries) {
@@ -241,6 +285,131 @@ export function clearHistory(storage = getDefaultStorage()) {
     }
   }
   return [];
+}
+
+export function buildHistoryExportFilename(date = new Date()) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `protegeme-historial-${year}-${month}-${day}.json`;
+}
+
+export function serializeHistoryExport(entries, exportedAt = new Date().toISOString()) {
+  const validEntries = Array.isArray(entries)
+    ? sortChronologicallyDesc(entries.filter(isValidEntry))
+    : [];
+  return JSON.stringify(
+    {
+      app: 'ProtegeMe AI',
+      version: HISTORY_EXPORT_VERSION,
+      exportedAt,
+      entries: validEntries,
+    },
+    null,
+    2,
+  );
+}
+
+export function parseHistoryImport(rawText) {
+  if (typeof rawText !== 'string' || !rawText.trim()) {
+    return {
+      error: 'El archivo seleccionado está vacío.',
+    };
+  }
+  if (rawText.length > MAX_HISTORY_IMPORT_BYTES) {
+    return {
+      error: 'El archivo supera el tamaño máximo permitido (2 MB).',
+    };
+  }
+
+  let parsed;
+  try {
+    parsed = JSON.parse(rawText);
+  } catch {
+    return {
+      error: 'El archivo no contiene un formato JSON válido.',
+    };
+  }
+
+  let rawEntries = null;
+  if (Array.isArray(parsed)) {
+    rawEntries = parsed;
+  } else if (parsed && typeof parsed === 'object' && Array.isArray(parsed.entries)) {
+    rawEntries = parsed.entries;
+  } else {
+    return {
+      error:
+        'La estructura del archivo JSON no corresponde a un historial de ProtegeMe AI.',
+    };
+  }
+
+  const validEntries = [];
+  let ignoredCount = 0;
+  for (const item of rawEntries) {
+    const clean = sanitizeImportedEntry(item);
+    if (clean) {
+      validEntries.push(clean);
+    } else {
+      ignoredCount += 1;
+    }
+  }
+
+  if (validEntries.length === 0) {
+    return {
+      error: 'No se han encontrado comprobaciones válidas para importar en el archivo.',
+    };
+  }
+
+  return {
+    entries: sortChronologicallyDesc(validEntries),
+    ignoredCount,
+  };
+}
+
+export function importHistoryFromJson(rawText, storage = getDefaultStorage()) {
+  const parsed = parseHistoryImport(rawText);
+  if (parsed.error) {
+    return {
+      ok: false,
+      error: parsed.error,
+      entries: loadHistory(storage),
+      addedCount: 0,
+      duplicateCount: 0,
+      ignoredCount: 0,
+    };
+  }
+
+  const current = loadHistory(storage);
+  const existingIds = new Set(current.map((entry) => entry.id));
+  const existingFingerprints = new Set(current.map(entryFingerprint));
+
+  const added = [];
+  let duplicateCount = 0;
+
+  for (const entry of parsed.entries) {
+    const fingerprint = entryFingerprint(entry);
+    if (existingIds.has(entry.id) || existingFingerprints.has(fingerprint)) {
+      duplicateCount += 1;
+      continue;
+    }
+    existingIds.add(entry.id);
+    existingFingerprints.add(fingerprint);
+    added.push(entry);
+  }
+
+  const merged = sortChronologicallyDesc([...added, ...current]).slice(
+    0,
+    MAX_HISTORY_ITEMS,
+  );
+  persistEntries(merged, storage);
+
+  return {
+    ok: true,
+    entries: merged,
+    addedCount: added.length,
+    duplicateCount,
+    ignoredCount: parsed.ignoredCount,
+  };
 }
 
 export function filterHistoryByType(entries, filterType = 'all') {

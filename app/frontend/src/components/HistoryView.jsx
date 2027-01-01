@@ -1,13 +1,16 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import AnalysisResult from './AnalysisResult.jsx';
 import { ToolIcon } from './BrandLogo.jsx';
 import ToolLayout from './ToolLayout.jsx';
 import {
   HISTORY_TYPES,
   HISTORY_TYPE_META,
+  MAX_HISTORY_IMPORT_BYTES,
+  buildHistoryExportFilename,
   countHistoryByType,
   filterHistoryByType,
   formatHistoryTimestamp,
+  serializeHistoryExport,
 } from '../lib/history.js';
 
 const RISK_LABELS = {
@@ -43,16 +46,46 @@ function LocalStorageNotice() {
   );
 }
 
+function buildImportSuccessMessage({ addedCount, duplicateCount, ignoredCount }) {
+  const parts = [];
+  if (addedCount === 1) {
+    parts.push('Se importó 1 comprobación al historial local.');
+  } else if (addedCount > 1) {
+    parts.push(`Se importaron ${addedCount} comprobaciones al historial local.`);
+  } else {
+    parts.push('No había comprobaciones nuevas: todas ya existían en el historial.');
+  }
+
+  if (duplicateCount > 0 && addedCount > 0) {
+    parts.push(
+      duplicateCount === 1
+        ? '1 duplicada se omitió.'
+        : `${duplicateCount} duplicadas se omitieron.`,
+    );
+  }
+  if (ignoredCount > 0) {
+    parts.push(
+      ignoredCount === 1
+        ? '1 entrada no válida fue ignorada.'
+        : `${ignoredCount} entradas no válidas fueron ignoradas.`,
+    );
+  }
+  return parts.join(' ');
+}
+
 export default function HistoryView({
   entries = [],
   onRemoveEntry,
   onClearHistory,
+  onImportHistory,
   onOpenTool,
   onBack,
 }) {
   const [activeFilter, setActiveFilter] = useState('all');
   const [selectedId, setSelectedId] = useState(null);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [feedback, setFeedback] = useState(null);
+  const fileInputRef = useRef(null);
 
   const counts = countHistoryByType(entries);
   const filteredEntries = filterHistoryByType(entries, activeFilter);
@@ -64,6 +97,7 @@ export default function HistoryView({
     if (selectedId === entryId) {
       setSelectedId(null);
     }
+    setFeedback(null);
     onRemoveEntry?.(entryId);
   }
 
@@ -71,7 +105,86 @@ export default function HistoryView({
     setSelectedId(null);
     setConfirmClear(false);
     setActiveFilter('all');
+    setFeedback(null);
     onClearHistory?.();
+  }
+
+  function handleExportJson() {
+    if (entries.length === 0) {
+      return;
+    }
+    try {
+      const jsonContent = serializeHistoryExport(entries);
+      const blob = new Blob([jsonContent], {
+        type: 'application/json;charset=utf-8',
+      });
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = buildHistoryExportFilename();
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(objectUrl);
+
+      setFeedback({
+        type: 'success',
+        message:
+          entries.length === 1
+            ? 'Se exportó 1 comprobación en formato .json.'
+            : `Se exportaron ${entries.length} comprobaciones en formato .json.`,
+      });
+    } catch {
+      setFeedback({
+        type: 'error',
+        message: 'No se ha podido generar el archivo .json de exportación.',
+      });
+    }
+  }
+
+  function handleTriggerImport() {
+    setConfirmClear(false);
+    fileInputRef.current?.click();
+  }
+
+  async function handleImportFileChange(event) {
+    const file = event.target.files?.[0] ?? null;
+    event.target.value = '';
+    if (!file) {
+      return;
+    }
+
+    if (file.size > MAX_HISTORY_IMPORT_BYTES) {
+      setFeedback({
+        type: 'error',
+        message: 'El archivo supera el tamaño máximo permitido (2 MB).',
+      });
+      return;
+    }
+
+    try {
+      const rawText = await file.text();
+      const outcome = onImportHistory?.(rawText);
+      if (!outcome || !outcome.ok) {
+        setFeedback({
+          type: 'error',
+          message:
+            outcome?.error ||
+            'No se ha podido importar el archivo JSON seleccionado.',
+        });
+        return;
+      }
+      setActiveFilter('all');
+      setFeedback({
+        type: 'success',
+        message: buildImportSuccessMessage(outcome),
+      });
+    } catch {
+      setFeedback({
+        type: 'error',
+        message: 'No se ha podido leer el archivo seleccionado.',
+      });
+    }
   }
 
   const selectedMeta = selectedEntry ? HISTORY_TYPE_META[selectedEntry.type] : null;
@@ -128,6 +241,58 @@ export default function HistoryView({
     >
       <div className="history-panel">
         <LocalStorageNotice />
+
+        <div className="history-transfer-bar">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/json,.json"
+            className="sr-only"
+            aria-label="Seleccionar archivo JSON de historial para importar"
+            onChange={handleImportFileChange}
+          />
+          <button
+            type="button"
+            className="history-transfer-button"
+            onClick={handleExportJson}
+            disabled={entries.length === 0}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M12 4.5v10m0 0-3.5-3.5M12 14.5l3.5-3.5" />
+              <path d="M4.5 16.5v1.25A2.25 2.25 0 0 0 6.75 20h10.5a2.25 2.25 0 0 0 2.25-2.25V16.5" />
+            </svg>
+            <span>Exportar JSON</span>
+          </button>
+          <button
+            type="button"
+            className="history-transfer-button"
+            onClick={handleTriggerImport}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M12 14.5v-10m0 0-3.5 3.5M12 4.5 15.5 8" />
+              <path d="M4.5 16.5v1.25A2.25 2.25 0 0 0 6.75 20h10.5a2.25 2.25 0 0 0 2.25-2.25V16.5" />
+            </svg>
+            <span>Importar JSON</span>
+          </button>
+        </div>
+
+        {feedback && (
+          <div
+            className={`history-feedback history-feedback--${feedback.type}`}
+            role={feedback.type === 'error' ? 'alert' : 'status'}
+            aria-live="polite"
+          >
+            <p>{feedback.message}</p>
+            <button
+              type="button"
+              className="history-feedback-close"
+              onClick={() => setFeedback(null)}
+              aria-label="Cerrar aviso"
+            >
+              ×
+            </button>
+          </div>
+        )}
 
         <div
           className="history-filters"
@@ -207,7 +372,7 @@ export default function HistoryView({
             <p>
               Cuando analices un mensaje, correo, enlace o captura de pantalla,
               el resultado se guardará aquí en orden cronológico para que puedas
-              consultarlo cuando quieras.
+              consultarlo o exportarlo cuando quieras.
             </p>
             <div className="history-empty-actions">
               <button
@@ -217,8 +382,12 @@ export default function HistoryView({
               >
                 Analizar un mensaje
               </button>
-              <button type="button" className="secondary-button" onClick={onBack}>
-                Cerrar
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={handleTriggerImport}
+              >
+                Importar historial .json
               </button>
             </div>
           </div>

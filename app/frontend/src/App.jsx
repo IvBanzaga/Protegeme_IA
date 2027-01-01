@@ -15,6 +15,7 @@ import {
   HISTORY_STORAGE_KEY,
   addHistoryEntry,
   clearHistory,
+  importHistoryFromJson,
   loadHistory,
   removeHistoryEntry,
 } from './lib/history.js';
@@ -99,6 +100,14 @@ export default function App() {
     setHistoryEntries(clearHistory());
   }
 
+  function handleImportHistory(rawText) {
+    const outcome = importHistoryFromJson(rawText);
+    if (outcome.ok) {
+      setHistoryEntries(outcome.entries);
+    }
+    return outcome;
+  }
+
   const ActiveTool =
     activeTool && activeTool !== 'history' ? TOOL_COMPONENTS[activeTool] : null;
   const isModalOpen = activeTool === 'history' || Boolean(ActiveTool);
@@ -180,6 +189,7 @@ export default function App() {
             entries={historyEntries}
             onRemoveEntry={handleRemoveHistoryEntry}
             onClearHistory={handleClearHistory}
+            onImportHistory={handleImportHistory}
             onOpenTool={(toolId) => setActiveTool(toolId)}
             onBack={() => setActiveTool(null)}
           />

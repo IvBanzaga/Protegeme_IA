@@ -211,4 +211,91 @@ test('HistoryView muestra aviso de guardado exclusivo local, filtros por tipo y 
   assert.ok(html.includes('Confirma tu clave ahora mismo'));
   assert.ok(html.includes('Riesgo crítico'));
   assert.ok(html.includes('Riesgo alto'));
+  assert.ok(html.includes('Exportar JSON'));
+  assert.ok(html.includes('Importar JSON'));
+});
+
+test('exporta e importa el historial en formato JSON sin duplicados', () => {
+  const sourceStorage = createMemoryStorage();
+  historyLib.addHistoryEntry(
+    {
+      type: 'message',
+      inputSummary: 'Tu cuenta será suspendida',
+      result: SAMPLE_RESULT,
+      createdAt: '2027-01-01T10:00:00.000Z',
+    },
+    sourceStorage,
+  );
+  historyLib.addHistoryEntry(
+    {
+      type: 'url',
+      inputSummary: 'https://banco-falso.example/acceso',
+      result: { ...SAMPLE_RESULT, content_type: 'url', risk_level: 'critical' },
+      createdAt: '2027-01-01T11:00:00.000Z',
+    },
+    sourceStorage,
+  );
+
+  const exportedJson = historyLib.serializeHistoryExport(
+    historyLib.loadHistory(sourceStorage),
+    '2027-01-01T12:00:00.000Z',
+  );
+  const parsedExport = JSON.parse(exportedJson);
+  assert.equal(parsedExport.app, 'ProtegeMe AI');
+  assert.equal(parsedExport.version, historyLib.HISTORY_EXPORT_VERSION);
+  assert.equal(parsedExport.entries.length, 2);
+
+  // Importación en un navegador vacío
+  const targetStorage = createMemoryStorage();
+  const firstImport = historyLib.importHistoryFromJson(exportedJson, targetStorage);
+  assert.equal(firstImport.ok, true);
+  assert.equal(firstImport.addedCount, 2);
+  assert.equal(firstImport.duplicateCount, 0);
+  assert.equal(firstImport.ignoredCount, 0);
+  assert.equal(historyLib.loadHistory(targetStorage).length, 2);
+
+  // Reimportar el mismo archivo no debe crear duplicados
+  const secondImport = historyLib.importHistoryFromJson(exportedJson, targetStorage);
+  assert.equal(secondImport.ok, true);
+  assert.equal(secondImport.addedCount, 0);
+  assert.equal(secondImport.duplicateCount, 2);
+  assert.equal(historyLib.loadHistory(targetStorage).length, 2);
+
+  // También admite un array JSON directo y descarta entradas inválidas
+  const arrayPayload = JSON.stringify([
+    {
+      type: 'image',
+      createdAt: '2027-01-01T13:00:00.000Z',
+      inputSummary: 'captura-aviso.png (95 KB)',
+      result: { ...SAMPLE_RESULT, content_type: 'image', risk_level: 'caution' },
+    },
+    { type: 'invalid', createdAt: 'no-es-fecha', result: null },
+  ]);
+  const arrayImport = historyLib.importHistoryFromJson(arrayPayload, targetStorage);
+  assert.equal(arrayImport.ok, true);
+  assert.equal(arrayImport.addedCount, 1);
+  assert.equal(arrayImport.ignoredCount, 1);
+  assert.equal(historyLib.loadHistory(targetStorage).length, 3);
+  assert.equal(historyLib.loadHistory(targetStorage)[0].type, 'image');
+});
+
+test('rechaza archivos JSON inválidos o vacíos al importar sin alterar el historial actual', () => {
+  const storage = createMemoryStorage();
+  historyLib.addHistoryEntry(
+    {
+      type: 'email',
+      inputSummary: 'Factura pendiente',
+      result: { ...SAMPLE_RESULT, content_type: 'email' },
+      createdAt: '2027-01-01T09:00:00.000Z',
+    },
+    storage,
+  );
+
+  for (const badInput of ['', '   ', '{malformed', '{"entries":[]}', '{"foo":1}']) {
+    const outcome = historyLib.importHistoryFromJson(badInput, storage);
+    assert.equal(outcome.ok, false);
+    assert.equal(typeof outcome.error, 'string');
+  }
+
+  assert.equal(historyLib.loadHistory(storage).length, 1);
 });
