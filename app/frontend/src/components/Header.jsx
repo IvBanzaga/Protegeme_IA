@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ShieldMark } from './BrandLogo.jsx';
+import PWAInstallButton from './PWAInstallButton.jsx';
 
 const NAV_ITEMS = [
   { id: 'message', label: 'Mensaje' },
@@ -85,6 +86,8 @@ export default function Header({
         </nav>
 
         <div className="header-actions">
+          <PWAInstallButton variant="header" />
+
           <button
             type="button"
             className={`history-trigger${

@@ -5,6 +5,7 @@ import MobileBottomNav from './components/MobileBottomNav.jsx';
 import SecurityTips from './components/SecurityTips.jsx';
 import HelpModal from './components/HelpModal.jsx';
 import HistoryView from './components/HistoryView.jsx';
+import OfflineIndicator from './components/OfflineIndicator.jsx';
 import ToolModal from './components/ToolModal.jsx';
 import MessageAnalyzer from './components/MessageAnalyzer.jsx';
 import EmailAnalyzer from './components/EmailAnalyzer.jsx';
@@ -193,6 +194,7 @@ export default function App() {
       </ToolModal>
 
       <HelpModal isOpen={helpOpen} onClose={() => setHelpOpen(false)} />
+      <OfflineIndicator />
     </div>
   );
 }
