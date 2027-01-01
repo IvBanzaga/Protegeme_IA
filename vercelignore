@@ -1,0 +1,24 @@
+# Secretos y archivos de entorno locales
+.env
+.env.*
+app/backend/.env
+app/backend/.env.*
+app/frontend/.env
+app/frontend/.env.*
+
+# Backend: entornos virtuales y cachés de Python
+app/backend/.venv/
+app/backend/venv/
+app/backend/**/__pycache__/
+app/backend/**/*.py[cod]
+app/backend/.pytest_cache/
+app/backend/.mypy_cache/
+app/backend/.ruff_cache/
+
+# Frontend: dependencias, build y cachés
+app/frontend/node_modules/
+app/frontend/dist/
+app/frontend/.vite/
+
+# Configuración local de Vercel
+.vercel/
