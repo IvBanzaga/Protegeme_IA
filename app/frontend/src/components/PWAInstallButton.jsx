@@ -22,7 +22,13 @@ export default function PWAInstallButton({
   installState,
 }) {
   const hookState = usePWAInstall();
-  const { isInstallable, isInstalled, isIOS, install } = installState || hookState;
+  const {
+    isInstallable,
+    isInstalled,
+    isIOS,
+    isMobile = false,
+    install,
+  } = installState || hookState;
   const [showIOSGuide, setShowIOSGuide] = useState(false);
   const closeButtonRef = useRef(null);
 
@@ -43,7 +49,7 @@ export default function PWAInstallButton({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [showIOSGuide]);
 
-  if (isInstalled) {
+  if (isInstalled || isMobile) {
     return null;
   }
 

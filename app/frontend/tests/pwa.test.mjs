@@ -63,6 +63,7 @@ test('los iconos PWA PNG y SVG existen con las resoluciones requeridas', () => {
 
 test('index.html incluye etiquetas PWA y cumplimiento iOS Safari', () => {
   const html = fs.readFileSync(path.join(FRONTEND_DIR, 'index.html'), 'utf8');
+  assert.ok(html.includes('viewport-fit=cover'));
   assert.ok(html.includes('name="theme-color"'));
   assert.ok(html.includes('name="mobile-web-app-capable"'));
   assert.ok(html.includes('name="apple-mobile-web-app-capable"'));
@@ -71,30 +72,45 @@ test('index.html incluye etiquetas PWA y cumplimiento iOS Safari', () => {
   assert.ok(html.includes('rel="icon" type="image/svg+xml" href="/icon.svg"'));
 });
 
-test('PWAInstallButton renderiza el botón de instalación en Chromium/iOS y se oculta en standalone', () => {
-  const installableHtml = renderToStaticMarkup(
+test('PWAInstallButton se muestra en escritorio y se oculta en móvil o standalone', () => {
+  const installableDesktopHtml = renderToStaticMarkup(
     React.createElement(PWAInstallButton, {
       installState: {
         isInstallable: true,
         isInstalled: false,
         isIOS: false,
+        isMobile: false,
         install: async () => true,
       },
     }),
   );
-  assert.ok(installableHtml.includes('Instalar app'));
+  assert.ok(installableDesktopHtml.includes('Instalar app'));
 
-  const iosHtml = renderToStaticMarkup(
+  const mobileChromiumHtml = renderToStaticMarkup(
+    React.createElement(PWAInstallButton, {
+      installState: {
+        isInstallable: true,
+        isInstalled: false,
+        isIOS: false,
+        isMobile: true,
+        install: async () => true,
+      },
+    }),
+  );
+  assert.equal(mobileChromiumHtml, '');
+
+  const mobileIosHtml = renderToStaticMarkup(
     React.createElement(PWAInstallButton, {
       installState: {
         isInstallable: false,
         isInstalled: false,
         isIOS: true,
+        isMobile: true,
         install: async () => false,
       },
     }),
   );
-  assert.ok(iosHtml.includes('Instalar en iOS'));
+  assert.equal(mobileIosHtml, '');
 
   const installedHtml = renderToStaticMarkup(
     React.createElement(PWAInstallButton, {
@@ -102,6 +118,7 @@ test('PWAInstallButton renderiza el botón de instalación en Chromium/iOS y se 
         isInstallable: true,
         isInstalled: true,
         isIOS: false,
+        isMobile: false,
         install: async () => true,
       },
     }),

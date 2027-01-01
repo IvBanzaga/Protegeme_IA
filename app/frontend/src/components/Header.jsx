@@ -117,6 +117,7 @@ export default function Header({
           <button
             type="button"
             className="help-trigger"
+            aria-label="Abrir ayuda y guía de uso"
             onClick={handleHelp}
           >
             <svg
@@ -129,7 +130,7 @@ export default function Header({
               <path d="M9.6 9.35a2.45 2.45 0 0 1 4.73.85c0 1.45-1.5 2.05-2.08 2.55-.2.17-.25.35-.25.75" />
               <circle cx="12" cy="16.5" r="0.7" fill="currentColor" stroke="none" />
             </svg>
-            <span>Ayuda</span>
+            <span className="help-trigger-label">Ayuda</span>
           </button>
 
           <button
